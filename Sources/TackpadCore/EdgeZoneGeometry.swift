@@ -55,13 +55,19 @@ public enum EdgeZoneGeometry {
         if rightEnabled {
             rects.append(NormalizedZoneRect(zone: rightZone, minX: 1.0 - w, maxX: 1.0, minY: verticalMinY, maxY: verticalMaxY))
         }
+        let horizontalH = max(0.09, w * 0.85)
+        let keyboardAtTop = config.swapTopBottom
+
         if config.keyboardLightEnabled {
-            let topH = max(0.09, w * 0.85)
-            rects.append(NormalizedZoneRect(zone: .keyboardLight, minX: w, maxX: 1.0 - w, minY: 1.0 - topH, maxY: 1.0))
+            let minY: Float = keyboardAtTop ? (1.0 - horizontalH) : 0.0
+            let maxY: Float = keyboardAtTop ? 1.0 : horizontalH
+            rects.append(NormalizedZoneRect(zone: .keyboardLight, minX: w, maxX: 1.0 - w, minY: minY, maxY: maxY))
         }
         if config.appSwitchingEnabled {
-            let bottomH = max(0.09, w * 0.85)
-            rects.append(NormalizedZoneRect(zone: .appSwitching, minX: w, maxX: 1.0 - w, minY: 0.0, maxY: bottomH))
+            let appAtBottom = config.swapTopBottom
+            let minY: Float = appAtBottom ? 0.0 : (1.0 - horizontalH)
+            let maxY: Float = appAtBottom ? horizontalH : 1.0
+            rects.append(NormalizedZoneRect(zone: .appSwitching, minX: w, maxX: 1.0 - w, minY: minY, maxY: maxY))
         }
 
         return rects

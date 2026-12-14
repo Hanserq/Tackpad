@@ -1,40 +1,152 @@
 import AppKit
 import Combine
 import SwiftUI
+import TackpadCore
 
 enum TackpadLinks {
     static let repositoryURL = URL(string: "https://github.com/Hanserq/Tackpad")!
     static let supportURL = URL(string: "https://github.com/Hanserq/Tackpad#support")!
 }
 
+enum TackpadDeveloper {
+    static let name = "Hanser"
+}
+
+struct TackpadPalette: Equatable {
+    let accentPop: Color
+    let accentLight: Color
+    let accentInk: Color
+    let accentGradientColors: [Color]
+
+    let volumeColor: Color
+    let brightnessColor: Color
+    let keyboardColor: Color
+    let appSwitchColor: Color
+    let statusOk: Color
+    let statusWarn: Color
+
+    let windowBackground: Color
+    let sidebarBackground: Color
+    let cardBackground: Color
+    let cardBorderTop: Color
+    let cardBorderBottom: Color
+    let subtleText: Color
+
+    let badgeBgTop: Color
+    let badgeBgBottom: Color
+    let badgeLeftTop: Color
+    let badgeLeftBottom: Color
+    let badgeRightTop: Color
+    let badgeRightBottom: Color
+
+    let diagramTop: Color
+    let diagramBottom: Color
+
+    let isMonochrome: Bool
+
+    var accentGradient: LinearGradient {
+        LinearGradient(
+            colors: accentGradientColors,
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+    }
+
+    var cardBorder: LinearGradient {
+        LinearGradient(
+            colors: [cardBorderTop, cardBorderBottom],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+    }
+
+    var nsWindowBackground: NSColor {
+        isMonochrome
+            ? NSColor(white: 0.055, alpha: 1.0)
+            : NSColor(red: 0.075, green: 0.063, blue: 0.072, alpha: 1.0)
+    }
+
+    static let pinkBlush = TackpadPalette(
+        accentPop: Color(red: 1.00, green: 0.45, blue: 0.56),
+        accentLight: Color(red: 1.00, green: 0.81, blue: 0.86),
+        accentInk: Color(red: 0.14, green: 0.04, blue: 0.07),
+        accentGradientColors: [
+            Color(red: 1.00, green: 0.81, blue: 0.86),
+            Color(red: 1.00, green: 0.45, blue: 0.56),
+        ],
+        volumeColor: Color(red: 1.00, green: 0.46, blue: 0.58),
+        brightnessColor: Color(red: 1.00, green: 0.85, blue: 0.81),
+        keyboardColor: Color(red: 1.00, green: 0.68, blue: 0.77),
+        appSwitchColor: Color(red: 0.96, green: 0.34, blue: 0.47),
+        statusOk: Color(red: 0.48, green: 0.92, blue: 0.72),
+        statusWarn: Color(red: 1.00, green: 0.85, blue: 0.81),
+        windowBackground: Color(red: 0.075, green: 0.063, blue: 0.072),
+        sidebarBackground: Color(red: 0.095, green: 0.080, blue: 0.092),
+        cardBackground: Color(red: 0.145, green: 0.120, blue: 0.138).opacity(0.75),
+        cardBorderTop: Color(red: 1.0, green: 0.86, blue: 0.90).opacity(0.16),
+        cardBorderBottom: Color.white.opacity(0.04),
+        subtleText: Color(red: 0.94, green: 0.86, blue: 0.89).opacity(0.56),
+        badgeBgTop: Color(red: 0.15, green: 0.114, blue: 0.137),
+        badgeBgBottom: Color(red: 0.071, green: 0.051, blue: 0.067),
+        badgeLeftTop: Color(red: 1.0, green: 0.894, blue: 0.863),
+        badgeLeftBottom: Color(red: 1.0, green: 0.702, blue: 0.600),
+        badgeRightTop: Color(red: 1.00, green: 0.81, blue: 0.86),
+        badgeRightBottom: Color(red: 1.00, green: 0.45, blue: 0.56),
+        diagramTop: Color(red: 0.14, green: 0.12, blue: 0.14),
+        diagramBottom: Color(red: 0.09, green: 0.075, blue: 0.09),
+        isMonochrome: false
+    )
+
+    static let monochrome = TackpadPalette(
+        accentPop: Color(white: 0.90),
+        accentLight: Color(white: 0.96),
+        accentInk: Color(white: 0.06),
+        accentGradientColors: [
+            Color.white,
+            Color(white: 0.78),
+        ],
+        volumeColor: Color(white: 0.94),
+        brightnessColor: Color(white: 0.78),
+        keyboardColor: Color(white: 0.64),
+        appSwitchColor: Color(white: 0.86),
+        statusOk: Color(white: 0.92),
+        statusWarn: Color(white: 0.56),
+        windowBackground: Color(white: 0.055),
+        sidebarBackground: Color(white: 0.085),
+        cardBackground: Color(white: 0.125).opacity(0.82),
+        cardBorderTop: Color.white.opacity(0.16),
+        cardBorderBottom: Color.white.opacity(0.04),
+        subtleText: Color.white.opacity(0.54),
+        badgeBgTop: Color(white: 0.15),
+        badgeBgBottom: Color(white: 0.06),
+        badgeLeftTop: Color(white: 0.96),
+        badgeLeftBottom: Color(white: 0.70),
+        badgeRightTop: Color(white: 0.86),
+        badgeRightBottom: Color(white: 0.56),
+        diagramTop: Color(white: 0.13),
+        diagramBottom: Color(white: 0.07),
+        isMonochrome: true
+    )
+}
+
+private struct TackpadPaletteKey: EnvironmentKey {
+    static let defaultValue: TackpadPalette = .pinkBlush
+}
+
+extension EnvironmentValues {
+    var tackpadPalette: TackpadPalette {
+        get { self[TackpadPaletteKey.self] }
+        set { self[TackpadPaletteKey.self] = newValue }
+    }
+}
+
 enum TackpadTheme {
-    // Candy-bar Sakura Pink: poppy red-pink paired with creamy whitish-pink highlights.
-    static let sakuraPop = Color(red: 1.00, green: 0.45, blue: 0.56)
-    static let sakuraLight = Color(red: 1.00, green: 0.81, blue: 0.86)
-    static let sakuraBlush = Color(red: 1.00, green: 0.64, blue: 0.72)
-    static let sakuraInk = Color(red: 0.14, green: 0.04, blue: 0.07)
-
-    static let sakuraGradient = LinearGradient(
-        colors: [sakuraLight, sakuraPop],
-        startPoint: .topLeading,
-        endPoint: .bottomTrailing
-    )
-
-    static let volumeColor = Color(red: 1.00, green: 0.46, blue: 0.58)
-    static let brightnessColor = Color(red: 1.00, green: 0.85, blue: 0.81)
-    static let keyboardColor = Color(red: 1.00, green: 0.68, blue: 0.77)
-    static let appSwitchColor = Color(red: 0.96, green: 0.34, blue: 0.47)
-    static let mintStatus = Color(red: 0.48, green: 0.92, blue: 0.72)
-
-    static let windowBackground = Color(red: 0.075, green: 0.063, blue: 0.072)
-    static let sidebarBackground = Color(red: 0.095, green: 0.080, blue: 0.092)
-    static let cardBackground = Color(red: 0.145, green: 0.120, blue: 0.138).opacity(0.75)
-    static let cardBorder = LinearGradient(
-        colors: [Color(red: 1.0, green: 0.86, blue: 0.90).opacity(0.16), Color.white.opacity(0.04)],
-        startPoint: .topLeading,
-        endPoint: .bottomTrailing
-    )
-    static let subtleText = Color(red: 0.94, green: 0.86, blue: 0.89).opacity(0.56)
+    static func palette(for theme: AppTheme) -> TackpadPalette {
+        switch theme {
+        case .pinkBlush: return .pinkBlush
+        case .monochrome: return .monochrome
+        }
+    }
 }
 
 final class HoverItemState: ObservableObject {
@@ -71,16 +183,14 @@ struct VisualEffectBackground: NSViewRepresentable {
 
 struct TackpadBadgeIcon: View {
     var size: CGFloat = 32
+    @Environment(\.tackpadPalette) private var palette
 
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: size * 0.25, style: .continuous)
                 .fill(
                     LinearGradient(
-                        colors: [
-                            Color(red: 0.15, green: 0.114, blue: 0.137),
-                            Color(red: 0.071, green: 0.051, blue: 0.067),
-                        ],
+                        colors: [palette.badgeBgTop, palette.badgeBgBottom],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     )
@@ -89,7 +199,7 @@ struct TackpadBadgeIcon: View {
                     RoundedRectangle(cornerRadius: size * 0.25, style: .continuous)
                         .stroke(
                             LinearGradient(
-                                colors: [TackpadTheme.sakuraLight.opacity(0.32), Color.white.opacity(0.08)],
+                                colors: [palette.accentLight.opacity(0.32), Color.white.opacity(0.08)],
                                 startPoint: .top,
                                 endPoint: .bottom
                             ),
@@ -105,7 +215,7 @@ struct TackpadBadgeIcon: View {
                 Capsule()
                     .fill(
                         LinearGradient(
-                            colors: [Color(red: 1.0, green: 0.894, blue: 0.863), Color(red: 1.0, green: 0.702, blue: 0.600)],
+                            colors: [palette.badgeLeftTop, palette.badgeLeftBottom],
                             startPoint: .top,
                             endPoint: .bottom
                         )
@@ -118,13 +228,13 @@ struct TackpadBadgeIcon: View {
                 Capsule()
                     .fill(
                         LinearGradient(
-                            colors: [TackpadTheme.sakuraLight, TackpadTheme.sakuraPop],
+                            colors: [palette.badgeRightTop, palette.badgeRightBottom],
                             startPoint: .top,
                             endPoint: .bottom
                         )
                     )
                     .frame(width: max(2.2, size * 0.085), height: size * 0.38)
-                    .shadow(color: TackpadTheme.sakuraPop.opacity(0.45), radius: size * 0.10)
+                    .shadow(color: palette.accentPop.opacity(0.45), radius: size * 0.10)
                     .padding(.trailing, size * 0.24)
             }
         }
@@ -135,6 +245,7 @@ struct TackpadBadgeIcon: View {
 struct SettingsCard<Content: View>: View {
     let title: String?
     @ViewBuilder let content: Content
+    @Environment(\.tackpadPalette) private var palette
 
     init(_ title: String? = nil, @ViewBuilder content: () -> Content) {
         self.title = title
@@ -147,18 +258,18 @@ struct SettingsCard<Content: View>: View {
                 Text(title.uppercased())
                     .font(.system(size: 10, weight: .semibold))
                     .tracking(0.7)
-                    .foregroundColor(TackpadTheme.subtleText)
+                    .foregroundColor(palette.subtleText)
                     .padding(.leading, 3)
             }
 
             VStack(spacing: 0) {
                 content
             }
-            .background(TackpadTheme.cardBackground)
+            .background(palette.cardBackground)
             .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .stroke(TackpadTheme.cardBorder, lineWidth: 1)
+                    .stroke(palette.cardBorder, lineWidth: 1)
             )
         }
     }
@@ -175,6 +286,15 @@ struct CardDivider: View {
 
 struct SakuraToggleStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
+        ThemedToggleBody(configuration: configuration)
+    }
+}
+
+private struct ThemedToggleBody: View {
+    let configuration: ToggleStyle.Configuration
+    @Environment(\.tackpadPalette) private var palette
+
+    var body: some View {
         HStack {
             configuration.label
             Button {
@@ -186,20 +306,24 @@ struct SakuraToggleStyle: ToggleStyle {
                     Capsule()
                         .fill(
                             configuration.isOn
-                                ? AnyShapeStyle(TackpadTheme.sakuraGradient)
+                                ? AnyShapeStyle(palette.accentGradient)
                                 : AnyShapeStyle(Color.white.opacity(0.16))
                         )
                         .overlay(
                             Capsule()
                                 .stroke(
-                                    configuration.isOn ? TackpadTheme.sakuraLight.opacity(0.55) : Color.white.opacity(0.08),
+                                    configuration.isOn ? palette.accentLight.opacity(0.55) : Color.white.opacity(0.08),
                                     lineWidth: 1
                                 )
                         )
                         .frame(width: 36, height: 20)
 
                     Circle()
-                        .fill(configuration.isOn ? Color.white : Color.white.opacity(0.88))
+                        .fill(
+                            configuration.isOn
+                                ? (palette.isMonochrome ? Color(white: 0.10) : Color.white)
+                                : Color.white.opacity(0.88)
+                        )
                         .frame(width: 16, height: 16)
                         .padding(2)
                         .shadow(color: .black.opacity(0.28), radius: 1.5, y: 1)

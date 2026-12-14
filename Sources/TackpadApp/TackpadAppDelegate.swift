@@ -14,6 +14,11 @@ final class TackpadAppDelegate: NSObject, NSApplicationDelegate {
     private var previewPanel: NSPanel?
     private var hudPanel: NSPanel?
     private let hudModel = HUDViewModel()
+    private var scrubPanel: NSPanel?
+    private let scrubModel = AppScrubViewModel()
+    private var clipboardPanel: NSPanel?
+    private let clipboardModel = ClipboardScrubViewModel()
+    private var shareAnchorWindow: NSWindow?
     private var switcherPanel: NSPanel?
 
     private var cancellables: Set<AnyCancellable> = []
@@ -27,6 +32,9 @@ final class TackpadAppDelegate: NSObject, NSApplicationDelegate {
 
         coordinator.onUpdateAvailablePrompt = { [weak self] release in
             self?.presentUpdatePrompt(release)
+        }
+        coordinator.onShareClipboardItem = { [weak self] item in
+            self?.presentSharePicker(for: item)
         }
         coordinator.start()
 
@@ -206,7 +214,7 @@ final class TackpadAppDelegate: NSObject, NSApplicationDelegate {
         window.title = "Tackpad Settings"
         window.styleMask = [.titled, .closable, .miniaturizable]
         window.titlebarAppearsTransparent = true
-        window.backgroundColor = NSColor(red: 0.075, green: 0.063, blue: 0.072, alpha: 1.0)
+        window.backgroundColor = TackpadTheme.palette(for: settings.appTheme).nsWindowBackground
         window.appearance = NSAppearance(named: .darkAqua)
         window.setContentSize(NSSize(width: 690, height: 495))
         window.center()
@@ -218,6 +226,31 @@ final class TackpadAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func bindCoordinatorOverlays() {
+        settings.$appTheme
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] theme in
+                let palette = TackpadTheme.palette(for: theme)
+                self?.settingsWindow?.backgroundColor = palette.nsWindowBackground
+                self?.scrubModel.palette = palette
+                self?.clipboardModel.palette = palette
+            }
+            .store(in: &cancellables)
+
+        coordinator.$appScrubState
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] state in
+                self?.updateAppScrubStrip(state: state)
+            }
+            .store(in: &cancellables)
+
+        coordinator.$clipboardScrubState
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] state in
+                self?.updateClipboardScrubStrip(state: state)
+            }
+            .store(in: &cancellables)
+
         coordinator.$isZonePreviewVisible
             .removeDuplicates()
             .receive(on: DispatchQueue.main)
@@ -325,6 +358,140 @@ final class TackpadAppDelegate: NSObject, NSApplicationDelegate {
         panel.orderFrontRegardless()
     }
 
+    private func updateAppScrubStrip(state: AppScrubState?) {
+        guard let state, !state.apps.isEmpty else {
+            scrubModel.state = nil
+            scrubPanel?.orderOut(nil)
+            return
+        }
+
+        let screen = NSScreen.main
+        let maxStripWidth = max(380, (screen?.visibleFrame.width ?? 1200) - 96)
+        scrubModel.palette = TackpadTheme.palette(for: settings.appTheme)
+        scrubModel.maxStripWidth = maxStripWidth
+        scrubModel.expandUpward = settings.config.swapTopBottom
+        scrubModel.state = state
+
+        if scrubPanel == nil {
+            let panel = NSPanel(
+                contentRect: NSRect(x: 0, y: 0, width: 380, height: 365),
+                styleMask: [.borderless, .nonactivatingPanel],
+                backing: .buffered,
+                defer: false
+            )
+            panel.isFloatingPanel = true
+            panel.level = .statusBar
+            panel.backgroundColor = .clear
+            panel.isOpaque = false
+            panel.hasShadow = false
+            panel.ignoresMouseEvents = true
+            panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+            panel.contentViewController = NSHostingController(rootView: AppScrubHostView(model: scrubModel))
+            scrubPanel = panel
+        }
+
+        guard let panel = scrubPanel else { return }
+        let count = CGFloat(state.apps.count)
+        let rawWidth = count * 102 + max(0, count - 1) * 12 + 32
+        let stripWidth = min(maxStripWidth, max(320, rawWidth))
+        let size = NSSize(width: max(stripWidth, 380), height: 365)
+        panel.setContentSize(size)
+
+        if let screen {
+            // Anchor the large app icon row near screen vertical center, leaving space below for window pills.
+            let origin = NSPoint(
+                x: screen.frame.midX - size.width / 2,
+                y: screen.frame.midY - 265
+            )
+            panel.setFrameOrigin(origin)
+        }
+        panel.orderFrontRegardless()
+    }
+
+    private func updateClipboardScrubStrip(state: ClipboardScrubState?) {
+        guard let state, !state.isEmpty else {
+            clipboardModel.state = nil
+            clipboardPanel?.orderOut(nil)
+            return
+        }
+
+        let screen = NSScreen.main
+        let stripWidth = max(480, (screen?.visibleFrame.width ?? 1200) - 48)
+        clipboardModel.palette = TackpadTheme.palette(for: settings.appTheme)
+        clipboardModel.stripWidth = stripWidth
+        clipboardModel.expandUpward = settings.config.swapTopBottom
+        clipboardModel.state = state
+
+        let panelHeight: CGFloat = state.isHoldMode ? 196 : 410
+        clipboardModel.onToggleHoldItem = { [weak self] id in self?.coordinator.toggleHoldItemSelection(id: id) }
+        clipboardModel.onCopyHoldSelection = { [weak self] in self?.coordinator.copyHoldSelection() }
+        clipboardModel.onPasteHoldSelection = { [weak self] in self?.coordinator.pasteHoldSelection() }
+        clipboardModel.onDoneHoldMode = { [weak self] in self?.coordinator.finishHoldMode() }
+
+        if clipboardPanel == nil {
+            let panel = NSPanel(
+                contentRect: NSRect(x: 0, y: 0, width: stripWidth, height: panelHeight),
+                styleMask: [.borderless, .nonactivatingPanel],
+                backing: .buffered,
+                defer: false
+            )
+            panel.isFloatingPanel = true
+            panel.level = .statusBar
+            panel.backgroundColor = .clear
+            panel.isOpaque = false
+            panel.hasShadow = false
+            panel.becomesKeyOnlyIfNeeded = true
+            panel.ignoresMouseEvents = !state.isHoldMode
+            panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+            panel.contentViewController = NSHostingController(rootView: ClipboardScrubHostView(model: clipboardModel))
+            clipboardPanel = panel
+        }
+
+        guard let panel = clipboardPanel else { return }
+        panel.ignoresMouseEvents = !state.isHoldMode
+        let size = NSSize(width: stripWidth, height: panelHeight)
+        panel.setContentSize(size)
+
+        if let screen {
+            let topAnchor = min(screen.visibleFrame.maxY, screen.frame.maxY - 38)
+            let origin = NSPoint(
+                x: screen.frame.midX - size.width / 2,
+                y: topAnchor - size.height - 6
+            )
+            panel.setFrameOrigin(origin)
+        }
+        panel.orderFrontRegardless()
+    }
+
+    private func presentSharePicker(for item: ClipboardItem) {
+        let shareItems = coordinator.clipboardController.shareItems(for: item)
+        guard !shareItems.isEmpty else { return }
+
+        if shareAnchorWindow == nil {
+            let win = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 2, height: 2),
+                styleMask: [.borderless],
+                backing: .buffered,
+                defer: false
+            )
+            win.isOpaque = false
+            win.backgroundColor = .clear
+            win.level = .floating
+            shareAnchorWindow = win
+        }
+
+        guard let win = shareAnchorWindow, let contentView = win.contentView else { return }
+        if let screen = NSScreen.main {
+            let topAnchor = min(screen.visibleFrame.maxY, screen.frame.maxY - 38)
+            win.setFrameOrigin(NSPoint(x: screen.frame.midX, y: topAnchor - 120))
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        win.makeKeyAndOrderFront(nil)
+
+        let picker = NSSharingServicePicker(items: shareItems)
+        picker.show(relativeTo: contentView.bounds, of: contentView, preferredEdge: .minY)
+    }
+
     private func updateAppSwitcherHUD(visible: Bool) {
         if !visible {
             switcherPanel?.orderOut(nil)
@@ -333,6 +500,7 @@ final class TackpadAppDelegate: NSObject, NSApplicationDelegate {
 
         let apps = coordinator.appSwitcherController.orderedRunningApps()
         let view = AppSwitcherHUDView(
+            settings: settings,
             apps: apps,
             onSelect: { [weak self] app in
                 if app.isHidden { app.unhide() }

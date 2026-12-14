@@ -49,18 +49,19 @@ public struct ModifierState: Equatable, Sendable {
     }
 }
 
-public enum AppSwitchDirection: Equatable, Sendable {
-    case next
-    case previous
-}
-
 public enum GestureAction: Equatable, Sendable {
     case freezeCursor(Bool)
     case setVolume(Float, haptic: Bool)
     case setBrightness(Float, haptic: Bool)
     case setKeyboardLight(Float, haptic: Bool)
     case doubleTap(EdgeZone)
-    case appSwitch(AppSwitchDirection, haptic: Bool)
+    case appScrubBegin(initialStep: Int, haptic: Bool)
+    case appScrubStep(Int, haptic: Bool)
+    case appScrubWindowEnter(haptic: Bool)
+    case appScrubWindowStep(Int, haptic: Bool)
+    case appScrubWindowExit(haptic: Bool)
+    case appScrubCancelHover(Bool, haptic: Bool)
+    case appScrubEnd(commit: Bool)
 }
 
 public struct LevelSnapshot: Equatable, Sendable {
@@ -104,7 +105,12 @@ public final class GestureEngine {
             continuousValue: Float,
             lastEmittedValue: Float,
             lastTickBucket: Int,
-            appFlickAnchorX: Float
+            appFlickAnchorX: Float,
+            appScrubBaseY: Float,
+            appScrubAnchorY: Float,
+            isVerticalWindowScrub: Bool,
+            isCancelArmed: Bool,
+            isCancelHover: Bool
         )
     }
 
@@ -123,19 +129,43 @@ public final class GestureEngine {
     private let doubleTapWindow: Double = 0.38
     private let fullSweepGain: Float = 1.35
     private let fineControlMultiplier: Float = 0.25
-    private let appSwitchFlickStep: Float = 0.11
+    private let appScrubStep: Float = 0.105
+    private let appBandFraction: Float = 0.20
+    private let appBandHysteresis: Float = 0.005
+    private let appWindowScrubStep: Float = 0.060
+    private let cancelCornerRadius: Float = 0.065
+    private let cancelExitHysteresis: Float = 0.015
+
+    private func minCancelCornerDistance(from p: NormalizedPoint, appAtBottom: Bool) -> Float {
+        let targetY: Float = appAtBottom ? 0.0 : 1.0
+        let leftDist = hypotf(p.x, p.y - targetY)
+        let rightDist = hypotf(1.0 - p.x, p.y - targetY)
+        return min(leftDist, rightDist)
+    }
+
+    private func isInsideCancelCorner(_ p: NormalizedPoint, appAtBottom: Bool) -> Bool {
+        minCancelCornerDistance(from: p, appAtBottom: appAtBottom) <= cancelCornerRadius
+    }
+
+    private func hasLeftCancelCorner(_ p: NormalizedPoint, appAtBottom: Bool) -> Bool {
+        minCancelCornerDistance(from: p, appAtBottom: appAtBottom) >= cancelCornerRadius + cancelExitHysteresis
+    }
 
     public init() {}
 
     public func reset() -> [GestureAction] {
+        var actions: [GestureAction] = []
+        if case .active(zone: .appSwitching, _, _, _, _, _, _, _, _, _, _, _) = phase {
+            actions.append(.appScrubEnd(commit: false))
+        }
         phase = .idle
         previousActiveIDs = []
         lastTap = nil
         if cursorFrozen {
             cursorFrozen = false
-            return [.freezeCursor(false)]
+            actions.append(.freezeCursor(false))
         }
-        return []
+        return actions
     }
 
     public func processFrame(
@@ -156,6 +186,9 @@ public final class GestureEngine {
         var actions: [GestureAction] = []
 
         if activeContacts.count > 1 {
+            if case .active(zone: .appSwitching, _, _, _, _, _, _, _, _, _, _, _) = phase {
+                actions.append(.appScrubEnd(commit: false))
+            }
             phase = .ignoredMulti
             unfreezeIfNeeded(&actions)
             return actions
@@ -164,6 +197,9 @@ public final class GestureEngine {
         if activeContacts.isEmpty {
             if case let .pending(zone, _, _, startTime, maxDisp) = phase {
                 handlePossibleTap(zone: zone, startTime: startTime, endTime: timestamp, maxDisp: maxDisp, actions: &actions)
+            } else if case let .active(zone, _, _, _, _, _, _, _, _, _, _, isCancelHover) = phase,
+                      zone == .appSwitching {
+                actions.append(.appScrubEnd(commit: !isCancelHover))
             }
             phase = .idle
             unfreezeIfNeeded(&actions)
@@ -227,23 +263,52 @@ public final class GestureEngine {
                     actions.append(.freezeCursor(true))
                 }
 
-                phase = .active(
-                    zone: zone,
-                    touchID: tid,
-                    lastPos: startPos,
-                    continuousValue: initial,
-                    lastEmittedValue: initial,
-                    lastTickBucket: tickBucket,
-                    appFlickAnchorX: startPos.x
-                )
-                advanceActive(touch: touch, config: config, modifiers: modifiers, actions: &actions)
+                if zone == .appSwitching {
+                    let initialStep = dx >= 0 ? 1 : 0
+                    let appAtBottom = config.swapTopBottom
+                    let armed = hasLeftCancelCorner(touch.position, appAtBottom: appAtBottom)
+                    actions.append(.appScrubBegin(initialStep: initialStep, haptic: config.appSwitchingHaptic))
+                    phase = .active(
+                        zone: zone,
+                        touchID: tid,
+                        lastPos: touch.position,
+                        continuousValue: initial,
+                        lastEmittedValue: initial,
+                        lastTickBucket: tickBucket,
+                        appFlickAnchorX: touch.position.x,
+                        appScrubBaseY: touch.position.y,
+                        appScrubAnchorY: touch.position.y,
+                        isVerticalWindowScrub: false,
+                        isCancelArmed: armed,
+                        isCancelHover: false
+                    )
+                } else {
+                    phase = .active(
+                        zone: zone,
+                        touchID: tid,
+                        lastPos: startPos,
+                        continuousValue: initial,
+                        lastEmittedValue: initial,
+                        lastTickBucket: tickBucket,
+                        appFlickAnchorX: startPos.x,
+                        appScrubBaseY: startPos.y,
+                        appScrubAnchorY: startPos.y,
+                        isVerticalWindowScrub: false,
+                        isCancelArmed: false,
+                        isCancelHover: false
+                    )
+                    advanceActive(touch: touch, config: config, modifiers: modifiers, actions: &actions)
+                }
             } else {
                 phase = .pending(zone: zone, touchID: tid, startPos: startPos, startTime: startTime, maxDisp: disp)
             }
             return actions
 
-        case .active(_, let tid, _, _, _, _, _):
+        case .active(let activeZone, let tid, _, _, _, _, _, _, _, _, _, _):
             guard touch.id == tid else {
+                if activeZone == .appSwitching {
+                    actions.append(.appScrubEnd(commit: false))
+                }
                 phase = .idle
                 unfreezeIfNeeded(&actions)
                 if isNewContact {
@@ -322,17 +387,152 @@ public final class GestureEngine {
         modifiers: ModifierState,
         actions: inout [GestureAction]
     ) {
-        guard case let .active(zone, tid, lastPos, continuous, lastEmitted, lastBucket, flickAnchorX) = phase else {
+        guard case let .active(zone, tid, lastPos, continuous, lastEmitted, lastBucket, flickAnchorX, baseY, anchorY, isVertical, cancelArmed, cancelHover) = phase else {
             return
         }
 
         if zone == .appSwitching {
-            let diff = touch.position.x - flickAnchorX
-            var nextAnchor = flickAnchorX
-            if abs(diff) >= appSwitchFlickStep {
-                let dir: AppSwitchDirection = diff > 0 ? .next : .previous
-                actions.append(.appSwitch(dir, haptic: config.hapticFeedback))
-                nextAnchor = touch.position.x
+            let appAtBottom = config.swapTopBottom
+            let armed = cancelArmed || hasLeftCancelCorner(touch.position, appAtBottom: appAtBottom)
+            let inCancelZone = isInsideCancelCorner(touch.position, appAtBottom: appAtBottom)
+            let outOfCancelZone = hasLeftCancelCorner(touch.position, appAtBottom: appAtBottom)
+
+            // 20% edge band is reserved for horizontal app scrubbing; remaining 80% is for window/tab scrubbing.
+            let enterTabsCrossed = appAtBottom
+                ? (touch.position.y > (appBandFraction + appBandHysteresis))
+                : (touch.position.y < (1.0 - appBandFraction - appBandHysteresis))
+            let exitToAppsCrossed = appAtBottom
+                ? (touch.position.y <= (appBandFraction - appBandHysteresis))
+                : (touch.position.y >= (1.0 - appBandFraction + appBandHysteresis))
+
+            if isVertical {
+                if exitToAppsCrossed {
+                    actions.append(.appScrubWindowExit(haptic: config.appSwitchingHaptic))
+                    let enterCancel = armed && inCancelZone
+                    if enterCancel {
+                        actions.append(.appScrubCancelHover(true, haptic: config.appSwitchingHaptic))
+                    }
+                    phase = .active(
+                        zone: zone,
+                        touchID: tid,
+                        lastPos: touch.position,
+                        continuousValue: continuous,
+                        lastEmittedValue: lastEmitted,
+                        lastTickBucket: lastBucket,
+                        appFlickAnchorX: touch.position.x,
+                        appScrubBaseY: touch.position.y,
+                        appScrubAnchorY: touch.position.y,
+                        isVerticalWindowScrub: false,
+                        isCancelArmed: armed,
+                        isCancelHover: enterCancel
+                    )
+                    return
+                }
+
+                let vStep = (config.fineControl && modifiers.shiftHeld)
+                    ? appWindowScrubStep * 1.6
+                    : appWindowScrubStep
+                // Advance forward through the list as finger travels deeper into the 80% zone.
+                let signedTravel = appAtBottom
+                    ? (touch.position.y - anchorY)
+                    : (anchorY - touch.position.y)
+                var nextAnchorY = anchorY
+                let delta = Int(signedTravel / vStep)
+                if delta != 0 {
+                    actions.append(.appScrubWindowStep(delta, haptic: config.appSwitchingHaptic))
+                    nextAnchorY += (appAtBottom ? 1.0 : -1.0) * Float(delta) * vStep
+                }
+                phase = .active(
+                    zone: zone,
+                    touchID: tid,
+                    lastPos: touch.position,
+                    continuousValue: continuous,
+                    lastEmittedValue: lastEmitted,
+                    lastTickBucket: lastBucket,
+                    appFlickAnchorX: flickAnchorX,
+                    appScrubBaseY: baseY,
+                    appScrubAnchorY: nextAnchorY,
+                    isVerticalWindowScrub: true,
+                    isCancelArmed: armed,
+                    isCancelHover: false
+                )
+                return
+            }
+
+            if !cancelHover && armed && inCancelZone {
+                actions.append(.appScrubCancelHover(true, haptic: config.appSwitchingHaptic))
+                phase = .active(
+                    zone: zone,
+                    touchID: tid,
+                    lastPos: touch.position,
+                    continuousValue: continuous,
+                    lastEmittedValue: lastEmitted,
+                    lastTickBucket: lastBucket,
+                    appFlickAnchorX: flickAnchorX,
+                    appScrubBaseY: baseY,
+                    appScrubAnchorY: anchorY,
+                    isVerticalWindowScrub: false,
+                    isCancelArmed: armed,
+                    isCancelHover: true
+                )
+                return
+            }
+
+            var effectiveAnchorX = flickAnchorX
+            var effectiveBaseY = baseY
+            if cancelHover {
+                if !outOfCancelZone {
+                    phase = .active(
+                        zone: zone,
+                        touchID: tid,
+                        lastPos: touch.position,
+                        continuousValue: continuous,
+                        lastEmittedValue: lastEmitted,
+                        lastTickBucket: lastBucket,
+                        appFlickAnchorX: flickAnchorX,
+                        appScrubBaseY: baseY,
+                        appScrubAnchorY: anchorY,
+                        isVerticalWindowScrub: false,
+                        isCancelArmed: armed,
+                        isCancelHover: true
+                    )
+                    return
+                }
+                actions.append(.appScrubCancelHover(false, haptic: config.appSwitchingHaptic))
+                effectiveAnchorX = touch.position.x
+                effectiveBaseY = touch.position.y
+            }
+
+            if enterTabsCrossed {
+                actions.append(.appScrubWindowEnter(haptic: config.appSwitchingHaptic))
+                phase = .active(
+                    zone: zone,
+                    touchID: tid,
+                    lastPos: touch.position,
+                    continuousValue: continuous,
+                    lastEmittedValue: lastEmitted,
+                    lastTickBucket: lastBucket,
+                    appFlickAnchorX: effectiveAnchorX,
+                    appScrubBaseY: effectiveBaseY,
+                    appScrubAnchorY: touch.position.y,
+                    isVerticalWindowScrub: true,
+                    isCancelArmed: armed,
+                    isCancelHover: false
+                )
+                return
+            }
+
+            let stepWidth = (config.fineControl && modifiers.shiftHeld)
+                ? appScrubStep * 1.75
+                : appScrubStep
+            let diff = touch.position.x - effectiveAnchorX
+            var nextAnchor = effectiveAnchorX
+            var nextBaseY = effectiveBaseY
+            let delta = Int(diff / stepWidth)
+            if delta != 0 {
+                actions.append(.appScrubStep(delta, haptic: config.appSwitchingHaptic))
+                nextAnchor += Float(delta) * stepWidth
+                nextBaseY = touch.position.y
             }
             phase = .active(
                 zone: zone,
@@ -341,7 +541,12 @@ public final class GestureEngine {
                 continuousValue: continuous,
                 lastEmittedValue: lastEmitted,
                 lastTickBucket: lastBucket,
-                appFlickAnchorX: nextAnchor
+                appFlickAnchorX: nextAnchor,
+                appScrubBaseY: nextBaseY,
+                appScrubAnchorY: anchorY,
+                isVerticalWindowScrub: false,
+                isCancelArmed: armed,
+                isCancelHover: false
             )
             return
         }
@@ -385,7 +590,12 @@ public final class GestureEngine {
             continuousValue: updatedContinuous,
             lastEmittedValue: nextEmitted,
             lastTickBucket: newBucket,
-            appFlickAnchorX: flickAnchorX
+            appFlickAnchorX: flickAnchorX,
+            appScrubBaseY: baseY,
+            appScrubAnchorY: anchorY,
+            isVerticalWindowScrub: isVertical,
+            isCancelArmed: cancelArmed,
+            isCancelHover: cancelHover
         )
     }
 

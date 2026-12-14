@@ -22,13 +22,17 @@ enum SettingsTab: String, CaseIterable, Identifiable {
 
 final class SettingsRouter: ObservableObject {
     @Published var selectedTab: SettingsTab = .general
-    @Published var isSidebarVisible: Bool = true
+    @Published var isSidebarVisible: Bool = false
 }
 
 struct SettingsView: View {
     @ObservedObject var coordinator: TackpadCoordinator
     @ObservedObject var settings: AppSettings
     @ObservedObject var router: SettingsRouter
+
+    private var palette: TackpadPalette {
+        TackpadTheme.palette(for: settings.appTheme)
+    }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -38,7 +42,7 @@ struct SettingsView: View {
                     .background(
                         ZStack {
                             VisualEffectBackground(material: .sidebar, blendingMode: .withinWindow)
-                            TackpadTheme.sidebarBackground.opacity(0.84)
+                            palette.sidebarBackground.opacity(0.84)
                         }
                     )
                     .transition(.move(edge: .leading).combined(with: .opacity))
@@ -53,30 +57,32 @@ struct SettingsView: View {
 
                 Divider().overlay(Color.white.opacity(0.06))
 
-                VStack(alignment: .leading, spacing: 12) {
-                    switch router.selectedTab {
-                    case .general:
-                        GeneralSettingsTab(coordinator: coordinator, settings: settings)
-                    case .gestures:
-                        GesturesSettingsTab(settings: settings)
-                    case .edgeZones:
-                        EdgeZonesSettingsTab(coordinator: coordinator, settings: settings)
-                    case .about:
-                        AboutSettingsTab(
-                            coordinator: coordinator,
-                            settings: settings,
-                            updateChecker: coordinator.updateChecker
-                        )
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        switch router.selectedTab {
+                        case .general:
+                            GeneralSettingsTab(coordinator: coordinator, settings: settings)
+                        case .gestures:
+                            GesturesSettingsTab(settings: settings)
+                        case .edgeZones:
+                            EdgeZonesSettingsTab(coordinator: coordinator, settings: settings)
+                        case .about:
+                            AboutSettingsTab(
+                                coordinator: coordinator,
+                                settings: settings,
+                                updateChecker: coordinator.updateChecker
+                            )
+                        }
                     }
-                    Spacer(minLength: 0)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 13)
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
                 }
-                .padding(.horizontal, 18)
-                .padding(.vertical, 14)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
-            .background(TackpadTheme.windowBackground)
+            .background(palette.windowBackground)
         }
         .frame(width: 690, height: 495)
+        .environment(\.tackpadPalette, palette)
         .preferredColorScheme(.dark)
         .onAppear {
             coordinator.refreshSystemState()
@@ -84,23 +90,57 @@ struct SettingsView: View {
     }
 
     private var topBar: some View {
-        HStack(spacing: 10) {
-            Button {
-                withAnimation(.easeInOut(duration: 0.18)) {
-                    router.isSidebarVisible.toggle()
+        ZStack {
+            HStack(spacing: 10) {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.18)) {
+                        router.isSidebarVisible.toggle()
+                    }
+                } label: {
+                    Image(systemName: "sidebar.left")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundColor(.white.opacity(0.75))
+                        .frame(width: 26, height: 24)
+                        .background(
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .fill(Color.white.opacity(0.06))
+                        )
                 }
-            } label: {
-                Image(systemName: "sidebar.left")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundColor(.white.opacity(0.75))
-                    .frame(width: 26, height: 24)
+                .buttonStyle(.plain)
+                .help("Toggle Sidebar (⌘\\)")
+
+                if router.isSidebarVisible {
+                    Text(router.selectedTab.rawValue)
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundColor(.white)
+                }
+
+                Spacer()
+
+                Button {
+                    settings.config.isEnabled.toggle()
+                } label: {
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(settings.config.isEnabled ? palette.accentLight : .white.opacity(0.35))
+                            .frame(width: 6.5, height: 6.5)
+                        Text(settings.config.isEnabled ? "Gestures Active" : "Paused")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundColor(settings.config.isEnabled ? palette.accentLight : palette.subtleText)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4.5)
                     .background(
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .fill(Color.white.opacity(0.06))
+                        Capsule()
+                            .fill(settings.config.isEnabled ? palette.accentPop.opacity(0.16) : Color.white.opacity(0.05))
                     )
+                    .overlay(
+                        Capsule()
+                            .stroke(settings.config.isEnabled ? palette.accentPop.opacity(0.45) : Color.white.opacity(0.08), lineWidth: 1)
+                    )
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
-            .help("Toggle Sidebar (⌘\\)")
 
             if !router.isSidebarVisible {
                 HStack(spacing: 3) {
@@ -109,62 +149,32 @@ struct SettingsView: View {
                         Button {
                             router.selectedTab = tab
                         } label: {
-                            HStack(spacing: 4) {
+                            HStack(spacing: 4.5) {
                                 Image(systemName: tab.symbol)
                                     .font(.system(size: 10.5, weight: .semibold))
                                 Text(tab.rawValue)
                                     .font(.system(size: 11.5, weight: selected ? .semibold : .medium))
                             }
-                            .foregroundColor(selected ? TackpadTheme.sakuraInk : .white.opacity(0.72))
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
+                            .foregroundColor(selected ? palette.accentInk : .white.opacity(0.72))
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4.5)
                             .background(
                                 RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .fill(selected ? AnyShapeStyle(TackpadTheme.sakuraGradient) : AnyShapeStyle(Color.clear))
+                                    .fill(selected ? AnyShapeStyle(palette.accentGradient) : AnyShapeStyle(Color.clear))
                             )
                         }
                         .buttonStyle(.plain)
                     }
                 }
-                .padding(2)
+                .padding(2.5)
                 .background(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(Color.white.opacity(0.05))
-                )
-            } else {
-                Text(router.selectedTab.rawValue)
-                    .font(.system(size: 15, weight: .bold))
-                    .foregroundColor(.white)
-            }
-
-            Spacer()
-
-            Button {
-                settings.config.isEnabled.toggle()
-            } label: {
-                HStack(spacing: 6) {
-                    Circle()
-                        .fill(settings.config.isEnabled ? TackpadTheme.sakuraLight : .white.opacity(0.35))
-                        .frame(width: 6.5, height: 6.5)
-                    Text(settings.config.isEnabled ? "Gestures Active" : "Paused")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundColor(settings.config.isEnabled ? TackpadTheme.sakuraLight : TackpadTheme.subtleText)
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4.5)
-                .background(
-                    Capsule()
-                        .fill(settings.config.isEnabled ? TackpadTheme.sakuraPop.opacity(0.16) : Color.white.opacity(0.05))
-                )
-                .overlay(
-                    Capsule()
-                        .stroke(settings.config.isEnabled ? TackpadTheme.sakuraPop.opacity(0.45) : Color.white.opacity(0.08), lineWidth: 1)
+                        .fill(Color.white.opacity(0.055))
                 )
             }
-            .buttonStyle(.plain)
         }
         .padding(.horizontal, 16)
-        .frame(height: 40)
+        .frame(height: 42)
     }
 
     private var sidebar: some View {
@@ -175,9 +185,9 @@ struct SettingsView: View {
                     Text("Tackpad")
                         .font(.system(size: 13.5, weight: .bold))
                         .foregroundColor(.white)
-                    Text("v1.1.2")
+                    Text("v\(coordinator.updateChecker.currentVersion)")
                         .font(.system(size: 10, weight: .medium))
-                        .foregroundColor(TackpadTheme.sakuraLight.opacity(0.75))
+                        .foregroundColor(palette.accentLight.opacity(0.75))
                 }
             }
             .padding(.horizontal, 10)
@@ -190,12 +200,12 @@ struct SettingsView: View {
                 } label: {
                     HStack(spacing: 8) {
                         Capsule()
-                            .fill(selected ? TackpadTheme.sakuraPop : Color.clear)
+                            .fill(selected ? palette.accentPop : Color.clear)
                             .frame(width: 3, height: 14)
 
                         Image(systemName: tab.symbol)
                             .font(.system(size: 12, weight: .semibold))
-                            .foregroundColor(selected ? TackpadTheme.sakuraLight : .white.opacity(0.55))
+                            .foregroundColor(selected ? palette.accentLight : .white.opacity(0.55))
                             .frame(width: 16)
 
                         Text(tab.rawValue)
@@ -207,11 +217,11 @@ struct SettingsView: View {
                     .padding(.vertical, 6.5)
                     .background(
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(selected ? TackpadTheme.sakuraPop.opacity(0.15) : Color.clear)
+                            .fill(selected ? palette.accentPop.opacity(0.15) : Color.clear)
                     )
                     .overlay(
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .stroke(selected ? TackpadTheme.sakuraLight.opacity(0.24) : Color.clear, lineWidth: 1)
+                            .stroke(selected ? palette.accentLight.opacity(0.24) : Color.clear, lineWidth: 1)
                     )
                     .contentShape(Rectangle())
                 }
@@ -222,11 +232,11 @@ struct SettingsView: View {
 
             HStack(spacing: 6) {
                 Circle()
-                    .fill(coordinator.attachedTrackpadCount > 0 ? TackpadTheme.mintStatus : TackpadTheme.brightnessColor)
+                    .fill(coordinator.attachedTrackpadCount > 0 ? palette.statusOk : palette.statusWarn)
                     .frame(width: 6, height: 6)
                 Text(coordinator.attachedTrackpadCount > 0 ? "Trackpad Ready" : "No Trackpad")
                     .font(.system(size: 10.5, weight: .medium))
-                    .foregroundColor(TackpadTheme.subtleText)
+                    .foregroundColor(palette.subtleText)
             }
             .padding(.horizontal, 10)
             .padding(.bottom, 12)
@@ -241,14 +251,15 @@ struct SettingsView: View {
 private struct GeneralSettingsTab: View {
     @ObservedObject var coordinator: TackpadCoordinator
     @ObservedObject var settings: AppSettings
+    @Environment(\.tackpadPalette) private var palette
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 11) {
             VStack(alignment: .leading, spacing: 5) {
                 Text("EDGE GESTURES")
                     .font(.system(size: 10, weight: .semibold))
                     .tracking(0.7)
-                    .foregroundColor(TackpadTheme.subtleText)
+                    .foregroundColor(palette.subtleText)
                     .padding(.leading, 3)
 
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
@@ -256,7 +267,7 @@ private struct GeneralSettingsTab: View {
                         title: "Volume",
                         edgeTag: settings.config.swapSides ? "Left edge" : "Right edge",
                         highlightEdge: settings.config.swapSides ? .left : .right,
-                        accent: TackpadTheme.volumeColor,
+                        accent: palette.volumeColor,
                         isOn: Binding(
                             get: { settings.config.volumeEnabled },
                             set: { settings.config.volumeEnabled = $0 }
@@ -267,7 +278,7 @@ private struct GeneralSettingsTab: View {
                         title: "Brightness",
                         edgeTag: settings.config.swapSides ? "Right edge" : "Left edge",
                         highlightEdge: settings.config.swapSides ? .right : .left,
-                        accent: TackpadTheme.brightnessColor,
+                        accent: palette.brightnessColor,
                         isOn: Binding(
                             get: { settings.config.brightnessEnabled },
                             set: { settings.config.brightnessEnabled = $0 }
@@ -276,9 +287,9 @@ private struct GeneralSettingsTab: View {
 
                     EdgeTileCard(
                         title: "Keyboard light",
-                        edgeTag: "Top edge",
-                        highlightEdge: .top,
-                        accent: TackpadTheme.keyboardColor,
+                        edgeTag: settings.config.swapTopBottom ? "Top edge" : "Bottom edge",
+                        highlightEdge: settings.config.swapTopBottom ? .top : .bottom,
+                        accent: palette.keyboardColor,
                         isOn: Binding(
                             get: { settings.config.keyboardLightEnabled },
                             set: { settings.config.keyboardLightEnabled = $0 }
@@ -286,16 +297,109 @@ private struct GeneralSettingsTab: View {
                     )
 
                     EdgeTileCard(
-                        title: "App switching",
-                        edgeTag: "Bottom flick · 2× tap",
-                        highlightEdge: .bottom,
-                        accent: TackpadTheme.appSwitchColor,
+                        title: settings.config.topEdgeMode == .clipboardHistory ? "Clipboard history" : "App switching",
+                        edgeTag: settings.config.swapTopBottom ? "Bottom scrub" : "Top scrub",
+                        highlightEdge: settings.config.swapTopBottom ? .bottom : .top,
+                        accent: palette.appSwitchColor,
                         isOn: Binding(
                             get: { settings.config.appSwitchingEnabled },
                             set: { settings.config.appSwitchingEnabled = $0 }
+                        ),
+                        extraHapticToggle: Binding(
+                            get: { settings.config.appSwitchingHaptic },
+                            set: { settings.config.appSwitchingHaptic = $0 }
                         )
                     )
                 }
+            }
+
+            SettingsCard("Appearance") {
+                HStack {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Theme")
+                            .font(.system(size: 12.5, weight: .medium))
+                            .foregroundColor(.white.opacity(0.94))
+                        Text("Switch between Pink Blush and Monochrome")
+                            .font(.system(size: 10.5))
+                            .foregroundColor(palette.subtleText)
+                    }
+                    Spacer()
+
+                    HStack(spacing: 3) {
+                        ForEach(AppTheme.allCases) { theme in
+                            let selected = settings.appTheme == theme
+                            Button {
+                                withAnimation(.easeInOut(duration: 0.16)) {
+                                    settings.appTheme = theme
+                                }
+                            } label: {
+                                HStack(spacing: 5) {
+                                    Circle()
+                                        .fill(themeSwatch(for: theme, selected: selected))
+                                        .frame(width: 7, height: 7)
+                                    Text(theme.rawValue)
+                                        .font(.system(size: 11, weight: .semibold))
+                                }
+                                .foregroundColor(selected ? palette.accentInk : .white.opacity(0.75))
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                        .fill(selected ? AnyShapeStyle(palette.accentGradient) : AnyShapeStyle(Color.clear))
+                                )
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(2.5)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(Color.white.opacity(0.06))
+                    )
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+
+                CardDivider()
+
+                HStack {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Scrub mode")
+                            .font(.system(size: 12.5, weight: .medium))
+                            .foregroundColor(.white.opacity(0.94))
+                        Text("Choose what horizontal scrub traverses")
+                            .font(.system(size: 10.5))
+                            .foregroundColor(palette.subtleText)
+                    }
+                    Spacer()
+
+                    HStack(spacing: 3) {
+                        ForEach(TopEdgeMode.allCases) { mode in
+                            let selected = settings.config.topEdgeMode == mode
+                            Button {
+                                settings.config.topEdgeMode = mode
+                            } label: {
+                                Text(mode.rawValue)
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundColor(selected ? palette.accentInk : .white.opacity(0.75))
+                                    .padding(.horizontal, 9)
+                                    .padding(.vertical, 5)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                            .fill(selected ? AnyShapeStyle(palette.accentGradient) : AnyShapeStyle(Color.clear))
+                                    )
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(2.5)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(Color.white.opacity(0.06))
+                    )
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
             }
 
             SettingsCard("System & Permissions") {
@@ -306,7 +410,7 @@ private struct GeneralSettingsTab: View {
                             .foregroundColor(.white.opacity(0.94))
                         Text("Start Tackpad automatically in your menu bar")
                             .font(.system(size: 10.5))
-                            .foregroundColor(TackpadTheme.subtleText)
+                            .foregroundColor(palette.subtleText)
                     }
                     Spacer()
                     Toggle("", isOn: Binding(
@@ -317,7 +421,7 @@ private struct GeneralSettingsTab: View {
                     .labelsHidden()
                 }
                 .padding(.horizontal, 12)
-                .padding(.vertical, 8.5)
+                .padding(.vertical, 8)
 
                 CardDivider()
 
@@ -329,17 +433,17 @@ private struct GeneralSettingsTab: View {
                                 .foregroundColor(.white.opacity(0.94))
                             Text("Locks cursor & blocks pointer drift on edge slides")
                                 .font(.system(size: 10.5))
-                                .foregroundColor(TackpadTheme.subtleText)
+                                .foregroundColor(palette.subtleText)
                         }
                         Spacer()
 
                         HStack(spacing: 6) {
                             Circle()
-                                .fill(coordinator.accessibilityGranted ? TackpadTheme.mintStatus : TackpadTheme.brightnessColor)
+                                .fill(coordinator.accessibilityGranted ? palette.statusOk : palette.statusWarn)
                                 .frame(width: 6.5, height: 6.5)
                             Text(coordinator.accessibilityGranted ? "Granted" : "Needs check")
                                 .font(.system(size: 11.5, weight: .medium))
-                                .foregroundColor(coordinator.accessibilityGranted ? TackpadTheme.mintStatus : TackpadTheme.subtleText)
+                                .foregroundColor(coordinator.accessibilityGranted ? palette.statusOk : palette.subtleText)
 
                             if !coordinator.accessibilityGranted {
                                 Button("Open Settings…") {
@@ -347,12 +451,12 @@ private struct GeneralSettingsTab: View {
                                 }
                                 .buttonStyle(.plain)
                                 .font(.system(size: 11, weight: .semibold))
-                                .foregroundColor(TackpadTheme.sakuraInk)
+                                .foregroundColor(palette.accentInk)
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 4)
                                 .background(
                                     RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                        .fill(TackpadTheme.sakuraGradient)
+                                        .fill(palette.accentGradient)
                                 )
 
                                 Button("Relaunch") {
@@ -360,7 +464,7 @@ private struct GeneralSettingsTab: View {
                                 }
                                 .buttonStyle(.plain)
                                 .font(.system(size: 11, weight: .medium))
-                                .foregroundColor(TackpadTheme.sakuraLight)
+                                .foregroundColor(palette.accentLight)
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 4)
                                 .background(
@@ -374,11 +478,11 @@ private struct GeneralSettingsTab: View {
                     if !coordinator.accessibilityGranted {
                         Text("If Tackpad is already toggled ON after a rebuild, click − then + in Accessibility, then Relaunch.")
                             .font(.system(size: 10))
-                            .foregroundColor(TackpadTheme.sakuraLight.opacity(0.72))
+                            .foregroundColor(palette.accentLight.opacity(0.72))
                     }
                 }
                 .padding(.horizontal, 12)
-                .padding(.vertical, 8.5)
+                .padding(.vertical, 8)
 
                 CardDivider()
 
@@ -389,18 +493,18 @@ private struct GeneralSettingsTab: View {
                             .foregroundColor(.white.opacity(0.94))
                         Text("Built-in trackpad & Retina display active · \(coordinator.externalDisplayCount) external")
                             .font(.system(size: 10.5))
-                            .foregroundColor(TackpadTheme.subtleText)
+                            .foregroundColor(palette.subtleText)
                     }
                     Spacer()
 
                     let inputActive = coordinator.inputMonitoringGranted || coordinator.attachedTrackpadCount > 0
                     HStack(spacing: 6) {
                         Circle()
-                            .fill(inputActive ? TackpadTheme.mintStatus : TackpadTheme.brightnessColor)
+                            .fill(inputActive ? palette.statusOk : palette.statusWarn)
                             .frame(width: 6.5, height: 6.5)
                         Text(inputActive ? "Active" : "Check")
                             .font(.system(size: 11.5))
-                            .foregroundColor(TackpadTheme.subtleText)
+                            .foregroundColor(palette.subtleText)
 
                         if !coordinator.inputMonitoringGranted {
                             Button("Input…") {
@@ -408,7 +512,7 @@ private struct GeneralSettingsTab: View {
                             }
                             .buttonStyle(.plain)
                             .font(.system(size: 11, weight: .medium))
-                            .foregroundColor(TackpadTheme.sakuraLight)
+                            .foregroundColor(palette.accentLight)
                             .padding(.horizontal, 7)
                             .padding(.vertical, 3.5)
                             .background(
@@ -419,8 +523,17 @@ private struct GeneralSettingsTab: View {
                     }
                 }
                 .padding(.horizontal, 12)
-                .padding(.vertical, 8.5)
+                .padding(.vertical, 8)
             }
+        }
+    }
+
+    private func themeSwatch(for theme: AppTheme, selected: Bool) -> Color {
+        switch theme {
+        case .pinkBlush:
+            return selected ? TackpadPalette.pinkBlush.accentInk : TackpadPalette.pinkBlush.accentPop
+        case .monochrome:
+            return selected ? TackpadPalette.monochrome.accentInk : Color.white.opacity(0.85)
         }
     }
 }
@@ -435,6 +548,8 @@ private struct EdgeTileCard: View {
     let highlightEdge: MiniEdgeSide
     let accent: Color
     @Binding var isOn: Bool
+    var extraHapticToggle: Binding<Bool>? = nil
+    @Environment(\.tackpadPalette) private var palette
 
     var body: some View {
         HStack(spacing: 10) {
@@ -447,10 +562,32 @@ private struct EdgeTileCard: View {
                     .foregroundColor(.white.opacity(isOn ? 0.95 : 0.6))
                 Text(edgeTag)
                     .font(.system(size: 10.5))
-                    .foregroundColor(TackpadTheme.subtleText)
+                    .foregroundColor(palette.subtleText)
             }
 
-            Spacer()
+            Spacer(minLength: 4)
+
+            if let extraHapticToggle {
+                Button {
+                    extraHapticToggle.wrappedValue.toggle()
+                } label: {
+                    HStack(spacing: 3.5) {
+                        Image(systemName: "waveform")
+                            .font(.system(size: 9.5, weight: .semibold))
+                        Text("Haptic")
+                            .font(.system(size: 10, weight: .semibold))
+                    }
+                    .foregroundColor(extraHapticToggle.wrappedValue ? palette.accentInk : palette.subtleText)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3.5)
+                    .background(
+                        Capsule()
+                            .fill(extraHapticToggle.wrappedValue ? AnyShapeStyle(palette.accentGradient) : AnyShapeStyle(Color.white.opacity(0.08)))
+                    )
+                }
+                .buttonStyle(.plain)
+                .help("Toggle haptic ticks for app switching")
+            }
 
             Toggle("", isOn: $isOn)
                 .toggleStyle(SakuraToggleStyle())
@@ -460,7 +597,7 @@ private struct EdgeTileCard: View {
         .padding(.vertical, 10)
         .background(
             RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .fill(isOn ? accent.opacity(0.08) : TackpadTheme.cardBackground)
+                .fill(isOn ? accent.opacity(0.08) : palette.cardBackground)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 11, style: .continuous)
@@ -517,6 +654,7 @@ private struct MiniTrackpadEdgeGlyph: View {
 
 private struct GesturesSettingsTab: View {
     @ObservedObject var settings: AppSettings
+    @Environment(\.tackpadPalette) private var palette
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -528,7 +666,7 @@ private struct GesturesSettingsTab: View {
                             .foregroundColor(.white.opacity(0.94))
                         Text("Only start edge gestures while held")
                             .font(.system(size: 10.5))
-                            .foregroundColor(TackpadTheme.subtleText)
+                            .foregroundColor(palette.subtleText)
                     }
                     Spacer()
 
@@ -540,12 +678,12 @@ private struct GesturesSettingsTab: View {
                             } label: {
                                 Text(shortLabel(for: key))
                                     .font(.system(size: 11, weight: .semibold))
-                                    .foregroundColor(selected ? TackpadTheme.sakuraInk : .white.opacity(0.75))
+                                    .foregroundColor(selected ? palette.accentInk : .white.opacity(0.75))
                                     .padding(.horizontal, 10)
                                     .padding(.vertical, 5)
                                     .background(
                                         RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                            .fill(selected ? AnyShapeStyle(TackpadTheme.sakuraGradient) : AnyShapeStyle(Color.clear))
+                                            .fill(selected ? AnyShapeStyle(palette.accentGradient) : AnyShapeStyle(Color.clear))
                                     )
                             }
                             .buttonStyle(.plain)
@@ -602,7 +740,7 @@ private struct GesturesSettingsTab: View {
                             .foregroundColor(.white.opacity(0.94))
                         Text("Snap levels to fixed increments")
                             .font(.system(size: 10.5))
-                            .foregroundColor(TackpadTheme.subtleText)
+                            .foregroundColor(palette.subtleText)
                     }
                     Spacer()
 
@@ -614,12 +752,12 @@ private struct GesturesSettingsTab: View {
                             } label: {
                                 Text(opt.rawValue)
                                     .font(.system(size: 11, weight: .semibold))
-                                    .foregroundColor(selected ? TackpadTheme.sakuraInk : .white.opacity(0.75))
+                                    .foregroundColor(selected ? palette.accentInk : .white.opacity(0.75))
                                     .padding(.horizontal, 8)
                                     .padding(.vertical, 4.5)
                                     .background(
                                         RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                            .fill(selected ? AnyShapeStyle(TackpadTheme.sakuraGradient) : AnyShapeStyle(Color.clear))
+                                            .fill(selected ? AnyShapeStyle(palette.accentGradient) : AnyShapeStyle(Color.clear))
                                     )
                             }
                             .buttonStyle(.plain)
@@ -649,12 +787,12 @@ private struct GesturesSettingsTab: View {
                             } label: {
                                 Text(shortVolumeTapLabel(act))
                                     .font(.system(size: 11, weight: .semibold))
-                                    .foregroundColor(selected ? TackpadTheme.sakuraInk : .white.opacity(0.75))
+                                    .foregroundColor(selected ? palette.accentInk : .white.opacity(0.75))
                                     .padding(.horizontal, 9)
                                     .padding(.vertical, 4.5)
                                     .background(
                                         RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                            .fill(selected ? AnyShapeStyle(TackpadTheme.sakuraGradient) : AnyShapeStyle(Color.clear))
+                                            .fill(selected ? AnyShapeStyle(palette.accentGradient) : AnyShapeStyle(Color.clear))
                                     )
                             }
                             .buttonStyle(.plain)
@@ -713,6 +851,7 @@ private struct GesturesSettingsTab: View {
 private struct EdgeZonesSettingsTab: View {
     @ObservedObject var coordinator: TackpadCoordinator
     @ObservedObject var settings: AppSettings
+    @Environment(\.tackpadPalette) private var palette
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -722,14 +861,17 @@ private struct EdgeZonesSettingsTab: View {
                         config: settings.config,
                         liveTouch: coordinator.liveTouchPoint
                     )
-                    .frame(width: 280, height: 158)
+                    .frame(width: 260, height: 134)
 
                     HStack(spacing: 8) {
-                        LegendPill(color: TackpadTheme.brightnessColor, label: "Brightness")
-                        LegendPill(color: TackpadTheme.volumeColor, label: "Volume")
-                        LegendPill(color: TackpadTheme.keyboardColor, label: "Keyboard")
+                        LegendPill(color: palette.brightnessColor, label: "Brightness")
+                        LegendPill(color: palette.volumeColor, label: "Volume")
+                        LegendPill(color: palette.keyboardColor, label: "Keyboard")
                         if settings.config.appSwitchingEnabled {
-                            LegendPill(color: TackpadTheme.appSwitchColor, label: "Apps")
+                            LegendPill(
+                                color: palette.appSwitchColor,
+                                label: settings.config.topEdgeMode == .clipboardHistory ? "Clipboard" : "Apps"
+                            )
                         }
 
                         Spacer()
@@ -743,11 +885,11 @@ private struct EdgeZonesSettingsTab: View {
                                 Text(coordinator.isZonePreviewVisible ? "Hide Preview" : "Preview on Screen")
                                     .font(.system(size: 11, weight: .semibold))
                             }
-                            .foregroundColor(TackpadTheme.sakuraInk)
+                            .foregroundColor(palette.accentInk)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 5)
                             .background(
-                                Capsule().fill(TackpadTheme.sakuraGradient)
+                                Capsule().fill(palette.accentGradient)
                             )
                         }
                         .buttonStyle(.plain)
@@ -792,7 +934,7 @@ private struct EdgeZonesSettingsTab: View {
                                     .foregroundColor(.white.opacity(0.94))
                                 Text("Brightness right, volume left")
                                     .font(.system(size: 10))
-                                    .foregroundColor(TackpadTheme.subtleText)
+                                    .foregroundColor(palette.subtleText)
                             }
                             Spacer()
                             Toggle("", isOn: Binding(
@@ -807,12 +949,32 @@ private struct EdgeZonesSettingsTab: View {
 
                         HStack {
                             VStack(alignment: .leading, spacing: 1) {
+                                Text("Swap top & bottom")
+                                    .font(.system(size: 12.5, weight: .medium))
+                                    .foregroundColor(.white.opacity(0.94))
+                                Text("App switch bottom, keyboard top")
+                                    .font(.system(size: 10))
+                                    .foregroundColor(palette.subtleText)
+                            }
+                            Spacer()
+                            Toggle("", isOn: Binding(
+                                get: { settings.config.swapTopBottom },
+                                set: { settings.config.swapTopBottom = $0 }
+                            ))
+                            .toggleStyle(SakuraToggleStyle())
+                            .labelsHidden()
+                        }
+
+                        CardDivider()
+
+                        HStack {
+                            VStack(alignment: .leading, spacing: 1) {
                                 Text("Bottom quarter only")
                                     .font(.system(size: 12.5, weight: .medium))
                                     .foregroundColor(.white.opacity(0.94))
                                 Text("Thumb-reach zone only")
                                     .font(.system(size: 10))
-                                    .foregroundColor(TackpadTheme.subtleText)
+                                    .foregroundColor(palette.subtleText)
                             }
                             Spacer()
                             Toggle("", isOn: Binding(
@@ -841,6 +1003,7 @@ private struct EdgeZonesSettingsTab: View {
 struct TrackpadDiagramView: View {
     let config: GestureConfig
     var liveTouch: NormalizedPoint? = nil
+    @Environment(\.tackpadPalette) private var palette
 
     var body: some View {
         GeometryReader { geo in
@@ -852,10 +1015,7 @@ struct TrackpadDiagramView: View {
                 RoundedRectangle(cornerRadius: 15, style: .continuous)
                     .fill(
                         LinearGradient(
-                            colors: [
-                                Color(red: 0.14, green: 0.12, blue: 0.14),
-                                Color(red: 0.09, green: 0.075, blue: 0.09),
-                            ],
+                            colors: [palette.diagramTop, palette.diagramBottom],
                             startPoint: .top,
                             endPoint: .bottom
                         )
@@ -864,7 +1024,7 @@ struct TrackpadDiagramView: View {
                         RoundedRectangle(cornerRadius: 15, style: .continuous)
                             .stroke(
                                 LinearGradient(
-                                    colors: [TackpadTheme.sakuraLight.opacity(0.28), Color.white.opacity(0.08)],
+                                    colors: [palette.accentLight.opacity(0.28), Color.white.opacity(0.08)],
                                     startPoint: .top,
                                     endPoint: .bottom
                                 ),
@@ -902,12 +1062,12 @@ struct TrackpadDiagramView: View {
                     let ty = CGFloat(1.0 - min(1, max(0, touch.y))) * h
                     ZStack {
                         Circle()
-                            .fill(TackpadTheme.sakuraPop.opacity(0.35))
+                            .fill(palette.accentPop.opacity(0.35))
                             .frame(width: 22, height: 22)
                         Circle()
-                            .fill(TackpadTheme.sakuraLight)
+                            .fill(palette.accentLight)
                             .frame(width: 10, height: 10)
-                            .shadow(color: TackpadTheme.sakuraPop, radius: 6)
+                            .shadow(color: palette.accentPop, radius: 6)
                     }
                     .position(x: tx, y: ty)
                 }
@@ -918,10 +1078,10 @@ struct TrackpadDiagramView: View {
 
     private func color(for zone: EdgeZone) -> Color {
         switch zone {
-        case .brightness: return TackpadTheme.brightnessColor
-        case .volume: return TackpadTheme.volumeColor
-        case .keyboardLight: return TackpadTheme.keyboardColor
-        case .appSwitching: return TackpadTheme.appSwitchColor
+        case .brightness: return palette.brightnessColor
+        case .volume: return palette.volumeColor
+        case .keyboardLight: return palette.keyboardColor
+        case .appSwitching: return palette.appSwitchColor
         }
     }
 
@@ -958,6 +1118,7 @@ private struct CompactSteppedSlider: View {
     let title: String
     let labels: [String]
     @Binding var selectedIndex: Int
+    @Environment(\.tackpadPalette) private var palette
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
@@ -968,7 +1129,7 @@ private struct CompactSteppedSlider: View {
                 Spacer()
                 Text(labels[min(labels.count - 1, max(0, selectedIndex))])
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundColor(TackpadTheme.sakuraLight)
+                    .foregroundColor(palette.accentLight)
             }
 
             GeometryReader { geo in
@@ -982,7 +1143,7 @@ private struct CompactSteppedSlider: View {
                         .frame(height: 5)
 
                     Capsule()
-                        .fill(TackpadTheme.sakuraGradient)
+                        .fill(palette.accentGradient)
                         .frame(width: max(5, knobX), height: 5)
 
                     HStack {
@@ -1022,7 +1183,7 @@ private struct CompactSteppedSlider: View {
                     } label: {
                         Text(labels[i])
                             .font(.system(size: 10, weight: selectedIndex == i ? .semibold : .regular))
-                            .foregroundColor(selectedIndex == i ? TackpadTheme.sakuraLight : TackpadTheme.subtleText)
+                            .foregroundColor(selectedIndex == i ? palette.accentLight : palette.subtleText)
                     }
                     .buttonStyle(.plain)
                     if i < labels.count - 1 {
@@ -1040,6 +1201,7 @@ private struct AboutSettingsTab: View {
     @ObservedObject var coordinator: TackpadCoordinator
     @ObservedObject var settings: AppSettings
     @ObservedObject var updateChecker: UpdateChecker
+    @Environment(\.tackpadPalette) private var palette
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -1050,12 +1212,12 @@ private struct AboutSettingsTab: View {
                         Text("Tackpad")
                             .font(.system(size: 15.5, weight: .bold))
                             .foregroundColor(.white)
-                        Text("Version \(updateChecker.currentVersion) · Free & offline macOS trackpad utility")
+                        Text("Version \(updateChecker.currentVersion) · Developed by \(TackpadDeveloper.name)")
                             .font(.system(size: 11))
-                            .foregroundColor(TackpadTheme.subtleText)
-                        Text("Everything stays on your Mac · No accounts or tracking")
+                            .foregroundColor(palette.subtleText)
+                        Text("Free & offline macOS utility · Everything stays on your Mac")
                             .font(.system(size: 10.5, weight: .medium))
-                            .foregroundColor(TackpadTheme.sakuraLight)
+                            .foregroundColor(palette.accentLight)
                     }
                     Spacer()
                 }
@@ -1070,7 +1232,7 @@ private struct AboutSettingsTab: View {
                             .foregroundColor(.white.opacity(0.94))
                         Text("Off = never checks GitHub unless you click Check Now")
                             .font(.system(size: 10))
-                            .foregroundColor(TackpadTheme.subtleText)
+                            .foregroundColor(palette.subtleText)
                     }
                     Spacer()
                     Toggle("", isOn: Binding(
@@ -1088,7 +1250,7 @@ private struct AboutSettingsTab: View {
                 HStack {
                     Text(updateStatusText)
                         .font(.system(size: 11.5))
-                        .foregroundColor(updateChecker.availableRelease != nil ? TackpadTheme.sakuraLight : TackpadTheme.subtleText)
+                        .foregroundColor(updateChecker.availableRelease != nil ? palette.accentLight : palette.subtleText)
                     Spacer()
 
                     HStack(spacing: 8) {
@@ -1098,12 +1260,12 @@ private struct AboutSettingsTab: View {
                             }
                             .buttonStyle(.plain)
                             .font(.system(size: 11, weight: .semibold))
-                            .foregroundColor(TackpadTheme.sakuraInk)
+                            .foregroundColor(palette.accentInk)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 4.5)
                             .background(
                                 RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .fill(TackpadTheme.sakuraGradient)
+                                    .fill(palette.accentGradient)
                             )
                         }
 
@@ -1114,7 +1276,7 @@ private struct AboutSettingsTab: View {
                         }
                         .buttonStyle(.plain)
                         .font(.system(size: 11, weight: .medium))
-                        .foregroundColor(TackpadTheme.sakuraLight)
+                        .foregroundColor(palette.accentLight)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 4.5)
                         .background(
@@ -1133,9 +1295,9 @@ private struct AboutSettingsTab: View {
                         Text("Donate to the Developer")
                             .font(.system(size: 12.5, weight: .semibold))
                             .foregroundColor(.white.opacity(0.94))
-                        Text("Tackpad is completely free to use. Tips help support future updates.")
+                        Text("Tackpad is completely free to use. Built by \(TackpadDeveloper.name) — tips help support future updates.")
                             .font(.system(size: 10))
-                            .foregroundColor(TackpadTheme.subtleText)
+                            .foregroundColor(palette.subtleText)
                     }
                     Spacer()
                     Button {
@@ -1147,11 +1309,11 @@ private struct AboutSettingsTab: View {
                             Text("Buy Me a Coffee")
                                 .font(.system(size: 11, weight: .semibold))
                         }
-                        .foregroundColor(TackpadTheme.sakuraInk)
+                        .foregroundColor(palette.accentInk)
                         .padding(.horizontal, 11)
                         .padding(.vertical, 5.5)
                         .background(
-                            Capsule().fill(TackpadTheme.sakuraGradient)
+                            Capsule().fill(palette.accentGradient)
                         )
                     }
                     .buttonStyle(.plain)
@@ -1168,7 +1330,7 @@ private struct AboutSettingsTab: View {
                     Spacer()
                     Text(coordinator.attachedTrackpadCount > 0 ? "\(coordinator.attachedTrackpadCount) multitouch trackpad active" : "Not attached")
                         .font(.system(size: 11.5))
-                        .foregroundColor(TackpadTheme.subtleText)
+                        .foregroundColor(palette.subtleText)
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 7.5)
@@ -1187,12 +1349,12 @@ private struct AboutSettingsTab: View {
                         }
                         .buttonStyle(.plain)
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundColor(TackpadTheme.sakuraInk)
+                        .foregroundColor(palette.accentInk)
                         .padding(.horizontal, 9)
                         .padding(.vertical, 4)
                         .background(
                             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .fill(TackpadTheme.sakuraGradient)
+                                .fill(palette.accentGradient)
                         )
 
                         Button("Relaunch") {
@@ -1200,7 +1362,7 @@ private struct AboutSettingsTab: View {
                         }
                         .buttonStyle(.plain)
                         .font(.system(size: 11, weight: .medium))
-                        .foregroundColor(TackpadTheme.sakuraLight)
+                        .foregroundColor(palette.accentLight)
                         .padding(.horizontal, 9)
                         .padding(.vertical, 4)
                         .background(
@@ -1258,6 +1420,7 @@ private struct CompactToggleRow: View {
     let title: String
     let subtitle: String?
     @Binding var isOn: Bool
+    @Environment(\.tackpadPalette) private var palette
 
     var body: some View {
         HStack {
@@ -1268,7 +1431,7 @@ private struct CompactToggleRow: View {
                 if let subtitle {
                     Text(subtitle)
                         .font(.system(size: 10.5))
-                        .foregroundColor(TackpadTheme.subtleText)
+                        .foregroundColor(palette.subtleText)
                 }
             }
             Spacer()
@@ -1285,6 +1448,7 @@ private struct SakuraMenuPicker<Option: Hashable & Identifiable>: View {
     @Binding var selection: Option
     let options: [Option]
     let label: (Option) -> String
+    @Environment(\.tackpadPalette) private var palette
 
     var body: some View {
         Menu {
@@ -1306,15 +1470,15 @@ private struct SakuraMenuPicker<Option: Hashable & Identifiable>: View {
                 Image(systemName: "chevron.up.chevron.down")
                     .font(.system(size: 9.5, weight: .semibold))
             }
-            .foregroundColor(TackpadTheme.sakuraLight)
+            .foregroundColor(palette.accentLight)
             .padding(.horizontal, 10)
             .padding(.vertical, 4.5)
             .background(
                 RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(TackpadTheme.sakuraPop.opacity(0.16))
+                    .fill(palette.accentPop.opacity(0.16))
                     .overlay(
                         RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .stroke(TackpadTheme.sakuraPop.opacity(0.35), lineWidth: 1)
+                            .stroke(palette.accentPop.opacity(0.35), lineWidth: 1)
                     )
             )
         }

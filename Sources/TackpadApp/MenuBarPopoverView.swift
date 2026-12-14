@@ -13,6 +13,10 @@ struct MenuBarPopoverView: View {
     let onDonate: () -> Void
     let onQuit: () -> Void
 
+    private var palette: TackpadPalette {
+        TackpadTheme.palette(for: settings.appTheme)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 11) {
             headerSection
@@ -34,9 +38,10 @@ struct MenuBarPopoverView: View {
         .background(
             ZStack {
                 VisualEffectBackground(material: .popover, blendingMode: .withinWindow)
-                TackpadTheme.windowBackground.opacity(0.76)
+                palette.windowBackground.opacity(0.76)
             }
         )
+        .environment(\.tackpadPalette, palette)
         .preferredColorScheme(.dark)
         .onAppear {
             coordinator.refreshSystemState()
@@ -91,16 +96,16 @@ struct MenuBarPopoverView: View {
             return .white.opacity(0.35)
         }
         if coordinator.attachedTrackpadCount == 0 || (settings.config.freezeCursor && !coordinator.accessibilityGranted) {
-            return TackpadTheme.brightnessColor
+            return palette.statusWarn
         }
-        return TackpadTheme.sakuraLight
+        return palette.accentLight
     }
 
     private var statusSubtitleColor: Color {
         if settings.config.isEnabled && settings.config.freezeCursor && !coordinator.accessibilityGranted {
-            return TackpadTheme.brightnessColor
+            return palette.statusWarn
         }
-        return TackpadTheme.subtleText
+        return palette.subtleText
     }
 
     private var liveSlidersSection: some View {
@@ -108,7 +113,7 @@ struct MenuBarPopoverView: View {
             PopoverLevelRow(
                 title: "Sound",
                 symbol: soundSymbol,
-                accent: TackpadTheme.volumeColor,
+                accent: palette.volumeColor,
                 value: coordinator.isMuted ? 0 : coordinator.volumeLevel,
                 badgeText: coordinator.isMuted ? "Muted" : "\(Int((coordinator.volumeLevel * 100).rounded()))%",
                 onIconTap: {
@@ -121,7 +126,7 @@ struct MenuBarPopoverView: View {
             PopoverLevelRow(
                 title: "Display",
                 symbol: "sun.max",
-                accent: TackpadTheme.brightnessColor,
+                accent: palette.brightnessColor,
                 value: coordinator.brightnessLevel,
                 badgeText: "\(Int((coordinator.brightnessLevel * 100).rounded()))%",
                 onIconTap: nil,
@@ -131,7 +136,7 @@ struct MenuBarPopoverView: View {
             PopoverLevelRow(
                 title: "Keyboard light",
                 symbol: "keyboard",
-                accent: TackpadTheme.keyboardColor,
+                accent: palette.keyboardColor,
                 value: coordinator.keyboardLightLevel,
                 badgeText: "\(Int((coordinator.keyboardLightLevel * 100).rounded()))%",
                 onIconTap: nil,
@@ -153,11 +158,11 @@ struct MenuBarPopoverView: View {
                 Text("EDGE GESTURES")
                     .font(.system(size: 10, weight: .semibold))
                     .tracking(0.6)
-                    .foregroundColor(TackpadTheme.subtleText)
+                    .foregroundColor(palette.subtleText)
                 Spacer()
                 Text(settings.config.activationKey.rawValue)
                     .font(.system(size: 10.5, weight: .medium))
-                    .foregroundColor(TackpadTheme.sakuraLight)
+                    .foregroundColor(palette.accentLight)
             }
 
             HStack(spacing: 7) {
@@ -165,7 +170,7 @@ struct MenuBarPopoverView: View {
                     title: "Volume",
                     edgeLabel: settings.config.swapSides ? "Left" : "Right",
                     symbol: "speaker.wave.2",
-                    accent: TackpadTheme.volumeColor,
+                    accent: palette.volumeColor,
                     isEnabled: settings.config.volumeEnabled
                 ) {
                     settings.config.volumeEnabled.toggle()
@@ -175,7 +180,7 @@ struct MenuBarPopoverView: View {
                     title: "Brightness",
                     edgeLabel: settings.config.swapSides ? "Right" : "Left",
                     symbol: "sun.max",
-                    accent: TackpadTheme.brightnessColor,
+                    accent: palette.brightnessColor,
                     isEnabled: settings.config.brightnessEnabled
                 ) {
                     settings.config.brightnessEnabled.toggle()
@@ -183,42 +188,84 @@ struct MenuBarPopoverView: View {
 
                 QuickEdgeCard(
                     title: "Keyboard",
-                    edgeLabel: "Top",
+                    edgeLabel: settings.config.swapTopBottom ? "Top" : "Bottom",
                     symbol: "keyboard",
-                    accent: TackpadTheme.keyboardColor,
+                    accent: palette.keyboardColor,
                     isEnabled: settings.config.keyboardLightEnabled
                 ) {
                     settings.config.keyboardLightEnabled.toggle()
                 }
             }
 
-            Button {
-                settings.config.appSwitchingEnabled.toggle()
-            } label: {
-                HStack(spacing: 7) {
-                    Image(systemName: "square.on.square")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundColor(settings.config.appSwitchingEnabled ? TackpadTheme.appSwitchColor : TackpadTheme.subtleText)
-                    Text("App switching · Bottom edge")
-                        .font(.system(size: 11.5, weight: .medium))
-                        .foregroundColor(.white.opacity(settings.config.appSwitchingEnabled ? 0.94 : 0.6))
-                    Spacer()
+            HStack(spacing: 7) {
+                Button {
+                    settings.config.appSwitchingEnabled.toggle()
+                } label: {
+                    HStack(spacing: 7) {
+                        Image(systemName: settings.config.topEdgeMode == .clipboardHistory ? "doc.on.clipboard" : "square.on.square")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundColor(settings.config.appSwitchingEnabled ? palette.appSwitchColor : palette.subtleText)
+                        Text(settings.config.topEdgeMode == .clipboardHistory ? "Clipboard" : "Apps")
+                            .font(.system(size: 11.5, weight: .medium))
+                            .foregroundColor(.white.opacity(settings.config.appSwitchingEnabled ? 0.94 : 0.6))
+                        Spacer(minLength: 4)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    settings.config.topEdgeMode = (settings.config.topEdgeMode == .clipboardHistory) ? .appSwitcher : .clipboardHistory
+                } label: {
+                    Text(settings.config.swapTopBottom ? "Bottom" : "Top")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundColor(palette.subtleText)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2.5)
+                        .background(Capsule().fill(Color.white.opacity(0.06)))
+                }
+                .buttonStyle(.plain)
+                .help("Switch between Clipboard History and App Switcher")
+
+                Button {
+                    settings.config.appSwitchingHaptic.toggle()
+                } label: {
+                    HStack(spacing: 3.5) {
+                        Image(systemName: "waveform")
+                            .font(.system(size: 9.5, weight: .semibold))
+                        Text("Haptic")
+                            .font(.system(size: 10, weight: .semibold))
+                    }
+                    .foregroundColor(settings.config.appSwitchingHaptic ? palette.accentInk : palette.subtleText)
+                    .padding(.horizontal, 6.5)
+                    .padding(.vertical, 3)
+                    .background(
+                        Capsule()
+                            .fill(settings.config.appSwitchingHaptic ? AnyShapeStyle(palette.accentGradient) : AnyShapeStyle(Color.white.opacity(0.08)))
+                    )
+                }
+                .buttonStyle(.plain)
+                .help("Toggle haptic ticks for app switching")
+
+                Button {
+                    settings.config.appSwitchingEnabled.toggle()
+                } label: {
                     Text(settings.config.appSwitchingEnabled ? "On" : "Off")
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundColor(settings.config.appSwitchingEnabled ? TackpadTheme.sakuraLight : TackpadTheme.subtleText)
+                        .foregroundColor(settings.config.appSwitchingEnabled ? palette.accentLight : palette.subtleText)
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(settings.config.appSwitchingEnabled ? TackpadTheme.sakuraPop.opacity(0.16) : Color.white.opacity(0.04))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .stroke(settings.config.appSwitchingEnabled ? TackpadTheme.sakuraPop.opacity(0.55) : Color.white.opacity(0.07), lineWidth: 1)
-                )
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(settings.config.appSwitchingEnabled ? palette.accentPop.opacity(0.16) : Color.white.opacity(0.04))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .stroke(settings.config.appSwitchingEnabled ? palette.accentPop.opacity(0.55) : Color.white.opacity(0.07), lineWidth: 1)
+            )
         }
     }
 
@@ -238,12 +285,12 @@ struct MenuBarPopoverView: View {
                         Text(updateBannerActionText)
                             .font(.system(size: 11, weight: .bold))
                     }
-                    .foregroundColor(TackpadTheme.sakuraInk)
+                    .foregroundColor(palette.accentInk)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
                     .background(
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(TackpadTheme.sakuraGradient)
+                            .fill(palette.accentGradient)
                     )
                 }
                 .buttonStyle(.plain)
@@ -353,6 +400,7 @@ private struct PopoverLevelRow: View {
     let badgeText: String
     let onIconTap: (() -> Void)?
     let onChange: (Float) -> Void
+    @Environment(\.tackpadPalette) private var palette
 
     var body: some View {
         HStack(spacing: 8) {
@@ -387,7 +435,7 @@ private struct PopoverLevelRow: View {
                     Capsule()
                         .fill(
                             LinearGradient(
-                                colors: [TackpadTheme.sakuraLight.opacity(0.9), accent],
+                                colors: [palette.accentLight.opacity(0.9), accent],
                                 startPoint: .leading,
                                 endPoint: .trailing
                             )
@@ -408,7 +456,7 @@ private struct PopoverLevelRow: View {
 
             Text(badgeText)
                 .font(.system(size: 11, weight: .medium).monospacedDigit())
-                .foregroundColor(TackpadTheme.subtleText)
+                .foregroundColor(palette.subtleText)
                 .frame(width: 38, alignment: .trailing)
         }
     }
@@ -421,6 +469,7 @@ private struct QuickEdgeCard: View {
     let accent: Color
     let isEnabled: Bool
     let action: () -> Void
+    @Environment(\.tackpadPalette) private var palette
 
     var body: some View {
         Button(action: action) {
@@ -436,7 +485,7 @@ private struct QuickEdgeCard: View {
 
                 Text(edgeLabel)
                     .font(.system(size: 9.5, weight: .medium))
-                    .foregroundColor(isEnabled ? TackpadTheme.sakuraLight.opacity(0.85) : .white.opacity(0.3))
+                    .foregroundColor(isEnabled ? palette.accentLight.opacity(0.85) : .white.opacity(0.3))
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 8)
@@ -461,6 +510,7 @@ private struct PopoverMenuRow: View {
     let symbol: String?
     @ObservedObject var hoverState: HoverItemState
     let action: () -> Void
+    @Environment(\.tackpadPalette) private var palette
 
     var body: some View {
         let hovering = hoverState.hoveredRowID == id
@@ -472,13 +522,13 @@ private struct PopoverMenuRow: View {
                 if let symbol {
                     Image(systemName: symbol)
                         .font(.system(size: 11))
-                        .foregroundColor(TackpadTheme.sakuraLight)
+                        .foregroundColor(palette.accentLight)
                 }
                 Spacer()
                 if let trailingText {
                     Text(trailingText)
                         .font(.system(size: 11, weight: .medium))
-                        .foregroundColor(TackpadTheme.sakuraLight)
+                        .foregroundColor(palette.accentLight)
                 }
                 if let shortcut {
                     Text(shortcut)
@@ -490,7 +540,7 @@ private struct PopoverMenuRow: View {
             .padding(.vertical, 5.5)
             .background(
                 RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(hovering ? TackpadTheme.sakuraPop.opacity(0.18) : Color.clear)
+                    .fill(hovering ? palette.accentPop.opacity(0.18) : Color.clear)
             )
             .contentShape(Rectangle())
         }

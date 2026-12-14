@@ -17,13 +17,23 @@
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.1.2</string>
+    <string>1.3.0</string>
     <key>CFBundleVersion</key>
-    <string>4</string>
+    <string>6</string>
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
     <key>LSUIElement</key>
     <true/>
+    <key>NSHumanReadableCopyright</key>
+    <string>© 2026 Hanser</string>
+    <key>NSAppleEventsUsageDescription</key>
+    <string>Tackpad uses Automation only to list and switch open browser tabs when you expand a browser in the app switcher.</string>
+    <key>NSDesktopFolderUsageDescription</key>
+    <string>Tackpad uses folder access only when pasting or sharing files you copied from Desktop.</string>
+    <key>NSDownloadsFolderUsageDescription</key>
+    <string>Tackpad uses folder access when saving or pasting items in Downloads.</string>
+    <key>NSDocumentsFolderUsageDescription</key>
+    <string>Tackpad uses folder access when pasting or sharing files you copied from Documents.</string>
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSPrincipalClass</key>

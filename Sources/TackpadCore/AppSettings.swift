@@ -115,15 +115,31 @@ public enum BrightnessDoubleTapAction: String, CaseIterable, Codable, Identifiab
     public var id: String { rawValue }
 }
 
+public enum AppTheme: String, CaseIterable, Codable, Identifiable, Sendable {
+    case pinkBlush = "Pink Blush"
+    case monochrome = "Monochrome"
+
+    public var id: String { rawValue }
+}
+
+public enum TopEdgeMode: String, CaseIterable, Codable, Identifiable, Sendable {
+    case clipboardHistory = "Clipboard History"
+    case appSwitcher = "App Switcher"
+
+    public var id: String { rawValue }
+}
+
 public struct GestureConfig: Equatable, Codable, Sendable {
     public var isEnabled: Bool = true
     public var volumeEnabled: Bool = true
     public var brightnessEnabled: Bool = true
     public var keyboardLightEnabled: Bool = true
     public var appSwitchingEnabled: Bool = false
+    public var topEdgeMode: TopEdgeMode = .clipboardHistory
 
     public var activationKey: ActivationKey = .alwaysOn
     public var hapticFeedback: Bool = true
+    public var appSwitchingHaptic: Bool = true
     public var fineControl: Bool = true
     public var stepSize: StepSizeOption = .one
     public var freezeCursor: Bool = true
@@ -134,15 +150,41 @@ public struct GestureConfig: Equatable, Codable, Sendable {
     public var edgeSensitivity: EdgeSensitivity = .medium
     public var edgeWidth: EdgeWidth = .normal
     public var swapSides: Bool = false
+    public var swapTopBottom: Bool = false
     public var bottomQuarterOnly: Bool = false
 
     public init() {}
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = GestureConfig()
+        isEnabled = try c.decodeIfPresent(Bool.self, forKey: .isEnabled) ?? d.isEnabled
+        volumeEnabled = try c.decodeIfPresent(Bool.self, forKey: .volumeEnabled) ?? d.volumeEnabled
+        brightnessEnabled = try c.decodeIfPresent(Bool.self, forKey: .brightnessEnabled) ?? d.brightnessEnabled
+        keyboardLightEnabled = try c.decodeIfPresent(Bool.self, forKey: .keyboardLightEnabled) ?? d.keyboardLightEnabled
+        appSwitchingEnabled = try c.decodeIfPresent(Bool.self, forKey: .appSwitchingEnabled) ?? d.appSwitchingEnabled
+        topEdgeMode = try c.decodeIfPresent(TopEdgeMode.self, forKey: .topEdgeMode) ?? d.topEdgeMode
+        activationKey = try c.decodeIfPresent(ActivationKey.self, forKey: .activationKey) ?? d.activationKey
+        hapticFeedback = try c.decodeIfPresent(Bool.self, forKey: .hapticFeedback) ?? d.hapticFeedback
+        appSwitchingHaptic = try c.decodeIfPresent(Bool.self, forKey: .appSwitchingHaptic) ?? d.appSwitchingHaptic
+        fineControl = try c.decodeIfPresent(Bool.self, forKey: .fineControl) ?? d.fineControl
+        stepSize = try c.decodeIfPresent(StepSizeOption.self, forKey: .stepSize) ?? d.stepSize
+        freezeCursor = try c.decodeIfPresent(Bool.self, forKey: .freezeCursor) ?? d.freezeCursor
+        volumeDoubleTap = try c.decodeIfPresent(VolumeDoubleTapAction.self, forKey: .volumeDoubleTap) ?? d.volumeDoubleTap
+        brightnessDoubleTap = try c.decodeIfPresent(BrightnessDoubleTapAction.self, forKey: .brightnessDoubleTap) ?? d.brightnessDoubleTap
+        edgeSensitivity = try c.decodeIfPresent(EdgeSensitivity.self, forKey: .edgeSensitivity) ?? d.edgeSensitivity
+        edgeWidth = try c.decodeIfPresent(EdgeWidth.self, forKey: .edgeWidth) ?? d.edgeWidth
+        swapSides = try c.decodeIfPresent(Bool.self, forKey: .swapSides) ?? d.swapSides
+        swapTopBottom = try c.decodeIfPresent(Bool.self, forKey: .swapTopBottom) ?? d.swapTopBottom
+        bottomQuarterOnly = try c.decodeIfPresent(Bool.self, forKey: .bottomQuarterOnly) ?? d.bottomQuarterOnly
+    }
 }
 
 public final class AppSettings: ObservableObject {
     private static let defaultsKey = "com.local.tackpad.gestureConfig.v1"
     private static let launchAtLoginKey = "com.local.tackpad.launchAtLogin"
     private static let autoCheckUpdatesKey = "com.local.tackpad.autoCheckUpdates"
+    private static let appThemeKey = "com.local.tackpad.appTheme"
     private let defaults: UserDefaults
 
     @Published public var config: GestureConfig {
@@ -155,6 +197,10 @@ public final class AppSettings: ObservableObject {
 
     @Published public var autoCheckUpdates: Bool {
         didSet { defaults.set(autoCheckUpdates, forKey: Self.autoCheckUpdatesKey) }
+    }
+
+    @Published public var appTheme: AppTheme {
+        didSet { defaults.set(appTheme.rawValue, forKey: Self.appThemeKey) }
     }
 
     public init(defaults: UserDefaults = .standard) {
@@ -170,6 +216,12 @@ public final class AppSettings: ObservableObject {
             self.autoCheckUpdates = true
         } else {
             self.autoCheckUpdates = defaults.bool(forKey: Self.autoCheckUpdatesKey)
+        }
+        if let rawTheme = defaults.string(forKey: Self.appThemeKey),
+           let theme = AppTheme(rawValue: rawTheme) {
+            self.appTheme = theme
+        } else {
+            self.appTheme = .pinkBlush
         }
     }
 
