@@ -68,19 +68,32 @@ specs = [
     (b"ic10", 1024),
 ]
 
+def rr_dist(x, y, x0, y0, x1, y1, r):
+    dx = max((x0 + r) - x, 0.0, x - (x1 - r))
+    dy = max((y0 + r) - y, 0.0, y - (y1 - r))
+    return (dx * dx + dy * dy) ** 0.5 - r
+
 def render_png(size):
     pad = size * 0.09
     r = size * 0.20
     x0, y0, x1, y1 = pad, pad, size - pad, size - pad
-    inner_x0, inner_y0, inner_x1, inner_y1 = x0 + r, y0 + r, x1 - r, y1 - r
+    border_w = max(1.2, size * 0.015)
 
-    bar_w = size * 0.12
-    bar_h = size * 0.46
-    bx0 = x1 - size * 0.16 - bar_w
-    bx1 = bx0 + bar_w
-    by0 = (size - bar_h) * 0.5
-    by1 = by0 + bar_h
-    br = bar_w * 0.5
+    # Inner trackpad bezel
+    px0, py0, px1, py1 = size * 0.19, size * 0.24, size * 0.81, size * 0.76
+    pr = size * 0.11
+    phw = max(0.75, size * 0.017)
+
+    # Dual edge rails (left: brightness warm cream-coral, right: volume sakura pink)
+    rail_w = size * 0.068
+    rail_h = size * 0.34
+    ry0 = (size - rail_h) * 0.5
+    ry1 = ry0 + rail_h
+    rr = rail_w * 0.5
+    lx0 = size * 0.265
+    lx1 = lx0 + rail_w
+    rx1 = size * 0.735
+    rx0 = rx1 - rail_w
 
     rows = []
     for py in range(size):
@@ -88,30 +101,49 @@ def render_png(size):
         row = bytearray([0])
         for px in range(size):
             x = px + 0.5
-            dx = max(inner_x0 - x, 0.0, x - inner_x1)
-            dy = max(inner_y0 - y, 0.0, y - inner_y1)
-            dist = (dx * dx + dy * dy) ** 0.5 - r
+            dist = rr_dist(x, y, x0, y0, x1, y1, r)
             if dist > 0.7:
                 row.extend((0, 0, 0, 0))
                 continue
             alpha = 255 if dist < -0.7 else int(max(0.0, min(1.0, 0.7 - dist)) / 1.4 * 255)
-            if -max(1.2, size * 0.015) <= dist <= 0.7:
-                cr, cg, cb = 74, 58, 66
+            if -border_w <= dist <= 0.7:
+                cr, cg, cb = 85, 64, 75
             else:
-                cr, cg, cb = 24, 19, 22
+                gt = max(0.0, min(1.0, (x + y) / (2.0 * size)))
+                cr = int(38 * (1.0 - gt) + 18 * gt)
+                cg = int(29 * (1.0 - gt) + 13 * gt)
+                cb = int(35 * (1.0 - gt) + 17 * gt)
 
-            cdx = max((bx0 + br) - x, 0.0, x - (bx1 - br))
-            cdy = max((by0 + br) - y, 0.0, y - (by1 - br))
-            cdist = (cdx * cdx + cdy * cdy) ** 0.5 - br
-            if cdist <= 0.6:
-                blend = 1.0 if cdist < -0.6 else max(0.0, min(1.0, (0.6 - cdist) / 1.2))
-                t = max(0.0, min(1.0, (y - by0) / max(1.0, bar_h)))
-                pr = int(255 * (1 - t) + 255 * t)
-                pg = int(212 * (1 - t) + 112 * t)
-                pb = int(222 * (1 - t) + 144 * t)
-                cr = int(cr * (1 - blend) + pr * blend)
-                cg = int(cg * (1 - blend) + pg * blend)
-                cb = int(cb * (1 - blend) + pb * blend)
+            pdist = abs(rr_dist(x, y, px0, py0, px1, py1, pr)) - phw
+            if pdist <= 0.6:
+                pcov = 1.0 if pdist < -0.6 else max(0.0, min(1.0, (0.6 - pdist) / 1.2))
+                pb = pcov * 0.24
+                cr = int(cr * (1.0 - pb) + 255 * pb)
+                cg = int(cg * (1.0 - pb) + 255 * pb)
+                cb = int(cb * (1.0 - pb) + 255 * pb)
+
+            ldist = rr_dist(x, y, lx0, ry0, lx1, ry1, rr)
+            if ldist <= 0.6:
+                blend = 1.0 if ldist < -0.6 else max(0.0, min(1.0, (0.6 - ldist) / 1.2))
+                t = max(0.0, min(1.0, (y - ry0) / max(1.0, rail_h)))
+                pr_c = 255
+                pg_c = int(228 * (1 - t) + 179 * t)
+                pb_c = int(220 * (1 - t) + 153 * t)
+                cr = int(cr * (1 - blend) + pr_c * blend)
+                cg = int(cg * (1 - blend) + pg_c * blend)
+                cb = int(cb * (1 - blend) + pb_c * blend)
+
+            rdist = rr_dist(x, y, rx0, ry0, rx1, ry1, rr)
+            if rdist <= 0.6:
+                blend = 1.0 if rdist < -0.6 else max(0.0, min(1.0, (0.6 - rdist) / 1.2))
+                t = max(0.0, min(1.0, (y - ry0) / max(1.0, rail_h)))
+                pr_c = 255
+                pg_c = int(209 * (1 - t) + 107 * t)
+                pb_c = int(220 * (1 - t) + 139 * t)
+                cr = int(cr * (1 - blend) + pr_c * blend)
+                cg = int(cg * (1 - blend) + pg_c * blend)
+                cb = int(cb * (1 - blend) + pb_c * blend)
+
             row.extend((cr, cg, cb, alpha))
         rows.append(bytes(row))
 

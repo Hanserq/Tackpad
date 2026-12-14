@@ -152,16 +152,21 @@ final class TackpadAppDelegate: NSObject, NSApplicationDelegate {
 
     private func makeStatusBarIcon(enabled: Bool) -> NSImage {
         let size = NSSize(width: 20, height: 16)
-        let image = NSImage(size: size, flipped: false) { rect in
-            let outer = NSBezierPath(roundedRect: NSRect(x: 1.5, y: 2.0, width: 17, height: 12), xRadius: 3.2, yRadius: 3.2)
+        let image = NSImage(size: size, flipped: false) { _ in
+            let outer = NSBezierPath(roundedRect: NSRect(x: 1.5, y: 2.0, width: 17, height: 12), xRadius: 3.0, yRadius: 3.0)
             outer.lineWidth = 1.5
             NSColor.labelColor.setStroke()
             outer.stroke()
 
-            let barRect = NSRect(x: 13.5, y: 4.2, width: 2.4, height: 7.6)
-            let bar = NSBezierPath(roundedRect: barRect, xRadius: 1.1, yRadius: 1.1)
+            let leftRect = NSRect(x: 4.2, y: 4.5, width: 2.0, height: 7.0)
+            let leftBar = NSBezierPath(roundedRect: leftRect, xRadius: 1.0, yRadius: 1.0)
+            (enabled ? NSColor.labelColor.withAlphaComponent(0.65) : NSColor.secondaryLabelColor).setFill()
+            leftBar.fill()
+
+            let rightRect = NSRect(x: 13.8, y: 4.5, width: 2.0, height: 7.0)
+            let rightBar = NSBezierPath(roundedRect: rightRect, xRadius: 1.0, yRadius: 1.0)
             (enabled ? NSColor.labelColor : NSColor.secondaryLabelColor).setFill()
-            bar.fill()
+            rightBar.fill()
             return true
         }
         image.isTemplate = true

@@ -175,7 +175,7 @@ struct SettingsView: View {
                     Text("Tackpad")
                         .font(.system(size: 13.5, weight: .bold))
                         .foregroundColor(.white)
-                    Text("v1.1.1")
+                    Text("v1.1.2")
                         .font(.system(size: 10, weight: .medium))
                         .foregroundColor(TackpadTheme.sakuraLight.opacity(0.75))
                 }

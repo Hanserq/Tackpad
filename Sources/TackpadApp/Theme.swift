@@ -74,22 +74,22 @@ struct TackpadBadgeIcon: View {
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
+            RoundedRectangle(cornerRadius: size * 0.25, style: .continuous)
                 .fill(
                     LinearGradient(
                         colors: [
-                            Color(red: 0.16, green: 0.12, blue: 0.15),
-                            Color(red: 0.09, green: 0.07, blue: 0.09),
+                            Color(red: 0.15, green: 0.114, blue: 0.137),
+                            Color(red: 0.071, green: 0.051, blue: 0.067),
                         ],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     )
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
+                    RoundedRectangle(cornerRadius: size * 0.25, style: .continuous)
                         .stroke(
                             LinearGradient(
-                                colors: [TackpadTheme.sakuraLight.opacity(0.32), Color.white.opacity(0.06)],
+                                colors: [TackpadTheme.sakuraLight.opacity(0.32), Color.white.opacity(0.08)],
                                 startPoint: .top,
                                 endPoint: .bottom
                             ),
@@ -97,8 +97,24 @@ struct TackpadBadgeIcon: View {
                         )
                 )
 
+            RoundedRectangle(cornerRadius: size * 0.13, style: .continuous)
+                .stroke(Color.white.opacity(0.24), lineWidth: max(1.0, size * 0.04))
+                .frame(width: size * 0.68, height: size * 0.56)
+
             HStack {
+                Capsule()
+                    .fill(
+                        LinearGradient(
+                            colors: [Color(red: 1.0, green: 0.894, blue: 0.863), Color(red: 1.0, green: 0.702, blue: 0.600)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    .frame(width: max(2.2, size * 0.085), height: size * 0.38)
+                    .padding(.leading, size * 0.24)
+
                 Spacer()
+
                 Capsule()
                     .fill(
                         LinearGradient(
@@ -107,9 +123,9 @@ struct TackpadBadgeIcon: View {
                             endPoint: .bottom
                         )
                     )
-                    .frame(width: max(3, size * 0.15), height: size * 0.54)
-                    .shadow(color: TackpadTheme.sakuraPop.opacity(0.55), radius: size * 0.15)
-                    .padding(.trailing, size * 0.18)
+                    .frame(width: max(2.2, size * 0.085), height: size * 0.38)
+                    .shadow(color: TackpadTheme.sakuraPop.opacity(0.45), radius: size * 0.10)
+                    .padding(.trailing, size * 0.24)
             }
         }
         .frame(width: size, height: size)
