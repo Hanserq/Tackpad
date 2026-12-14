@@ -29,8 +29,8 @@ Requirements: macOS 14 or newer on a MacBook with a Force Touch trackpad (all Ap
 ### Option 1: Download the App
 
 1. From [Releases](https://github.com/Hanserq/Tackpad/releases), download:
-   - **Apple Silicon (M1/M2/M3/M4+):** `Tackpad-v1.1.0-arm64.dmg` / `Tackpad-v1.1.0-arm64.zip` (smaller download)
-   - **Universal (Intel + Apple Silicon):** `Tackpad-v1.1.0-universal.dmg` / `Tackpad-v1.1.0-universal.zip`
+   - **Apple Silicon (M1/M2/M3/M4+):** `Tackpad-v1.1.1-arm64.dmg` / `Tackpad-v1.1.1-arm64.zip` (smaller download)
+   - **Universal (Intel + Apple Silicon):** `Tackpad-v1.1.1-universal.dmg` / `Tackpad-v1.1.1-universal.zip`
 2. Open the `.dmg` (or double-click the `.zip`) and drag **Tackpad.app** into your **Applications** folder.
 3. Because Tackpad is a free independent app without a paid Apple Developer certificate, macOS shows an unidentified developer notice the first time you open it.
 4. To open it safely: try launching **Tackpad** once, then go to **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**.

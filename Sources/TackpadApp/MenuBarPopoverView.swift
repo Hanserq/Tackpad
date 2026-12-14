@@ -226,15 +226,16 @@ struct MenuBarPopoverView: View {
         VStack(spacing: 4) {
             if let release = updateChecker.availableRelease {
                 Button {
-                    updateChecker.openReleaseDownload()
+                    updateChecker.installAvailableUpdate()
                 } label: {
                     HStack(spacing: 7) {
-                        Image(systemName: "arrow.down.circle.fill")
+                        Image(systemName: updateBannerSymbol)
                             .font(.system(size: 12, weight: .semibold))
-                        Text("Update v\(release.version) available")
+                        Text(updateBannerTitle(release: release))
                             .font(.system(size: 11.5, weight: .semibold))
+                            .lineLimit(1)
                         Spacer()
-                        Text("Download")
+                        Text(updateBannerActionText)
                             .font(.system(size: 11, weight: .bold))
                     }
                     .foregroundColor(TackpadTheme.sakuraInk)
@@ -309,6 +310,37 @@ struct MenuBarPopoverView: View {
         case .updateAvailable(let rel): return "v\(rel.version)"
         case .failed: return "Retry"
         case .idle: return nil
+        }
+    }
+
+    private var updateBannerSymbol: String {
+        switch updateChecker.installState {
+        case .idle: return "arrow.down.circle.fill"
+        case .downloading: return "arrow.down.circle"
+        case .installing: return "arrow.triangle.2.circlepath.circle.fill"
+        case .failed: return "exclamationmark.triangle.fill"
+        }
+    }
+
+    private func updateBannerTitle(release: ReleaseInfo) -> String {
+        switch updateChecker.installState {
+        case .idle:
+            return "Update v\(release.version) available"
+        case .downloading(let progress):
+            return "Downloading v\(release.version) (\(Int((progress * 100).rounded()))%)"
+        case .installing:
+            return "Installing v\(release.version)…"
+        case .failed(let message):
+            return message
+        }
+    }
+
+    private var updateBannerActionText: String {
+        switch updateChecker.installState {
+        case .idle: return "Update"
+        case .downloading: return "…"
+        case .installing: return "Relaunching"
+        case .failed: return "Retry"
         }
     }
 }

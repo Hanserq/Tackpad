@@ -302,3 +302,27 @@ import Testing
     #expect(!pm.isAccessibilityGranted(activeEventTapGranted: false, tapAttempted: true))
     #expect(pm.isAccessibilityGranted(activeEventTapGranted: true, tapAttempted: true))
 }
+
+@Test func updateAssetSelectionPrefersZipForCurrentArchAndValidatesHost() {
+    let armZip = URL(string: "https://github.com/Hanserq/Tackpad/releases/download/v1.1.0/Tackpad-v1.1.0-arm64.zip")!
+    let uniZip = URL(string: "https://github.com/Hanserq/Tackpad/releases/download/v1.1.0/Tackpad-v1.1.0-universal.zip")!
+    let armDmg = URL(string: "https://github.com/Hanserq/Tackpad/releases/download/v1.1.0/Tackpad-v1.1.0-arm64.dmg")!
+    let badHost = URL(string: "https://evil.example.com/Tackpad-v1.1.0-arm64.zip")!
+    let httpURL = URL(string: "http://github.com/Hanserq/Tackpad/releases/download/v1.1.0/Tackpad-v1.1.0-arm64.zip")!
+
+    #expect(UpdateScheduleLogic.isAllowedAssetURL(armZip))
+    #expect(UpdateScheduleLogic.isAllowedAssetURL(URL(string: "https://objects.githubusercontent.com/some/asset.zip")!))
+    #expect(!UpdateScheduleLogic.isAllowedAssetURL(badHost))
+    #expect(!UpdateScheduleLogic.isAllowedAssetURL(httpURL))
+
+    let assets: [(name: String, url: URL)] = [
+        ("Tackpad-v1.1.0-arm64.dmg", armDmg),
+        ("Tackpad-v1.1.0-universal.zip", uniZip),
+        ("Tackpad-v1.1.0-arm64.zip", armZip),
+        ("Tackpad-v1.1.0-evil.zip", badHost),
+    ]
+
+    #expect(UpdateScheduleLogic.selectPreferredZipAsset(from: assets, isArm64: true)?.name == "Tackpad-v1.1.0-arm64.zip")
+    #expect(UpdateScheduleLogic.selectPreferredZipAsset(from: assets, isArm64: false)?.name == "Tackpad-v1.1.0-universal.zip")
+    #expect(UpdateScheduleLogic.selectPreferredZipAsset(from: [("Tackpad.dmg", armDmg), ("bad.zip", badHost)], isArm64: true) == nil)
+}

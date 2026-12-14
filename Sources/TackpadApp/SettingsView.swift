@@ -175,7 +175,7 @@ struct SettingsView: View {
                     Text("Tackpad")
                         .font(.system(size: 13.5, weight: .bold))
                         .foregroundColor(.white)
-                    Text("v1.1.0")
+                    Text("v1.1.1")
                         .font(.system(size: 10, weight: .medium))
                         .foregroundColor(TackpadTheme.sakuraLight.opacity(0.75))
                 }
@@ -1093,8 +1093,8 @@ private struct AboutSettingsTab: View {
 
                     HStack(spacing: 8) {
                         if let release = updateChecker.availableRelease {
-                            Button("Download v\(release.version)") {
-                                updateChecker.openReleaseDownload()
+                            Button(settingsInstallButtonTitle(release: release)) {
+                                updateChecker.installAvailableUpdate()
                             }
                             .buttonStyle(.plain)
                             .font(.system(size: 11, weight: .semibold))
@@ -1215,7 +1215,23 @@ private struct AboutSettingsTab: View {
         }
     }
 
+    private func settingsInstallButtonTitle(release: ReleaseInfo) -> String {
+        switch updateChecker.installState {
+        case .idle:
+            return "Update to v\(release.version)"
+        case .downloading(let progress):
+            return "Downloading \(Int((progress * 100).rounded()))%…"
+        case .installing:
+            return "Installing…"
+        case .failed:
+            return "Retry Update"
+        }
+    }
+
     private var updateStatusText: String {
+        if case .failed(let msg) = updateChecker.installState {
+            return "Update failed: \(msg)"
+        }
         switch updateChecker.status {
         case .idle:
             if let last = updateChecker.lastCheckDate {

@@ -48,11 +48,11 @@ final class TackpadAppDelegate: NSObject, NSApplicationDelegate {
         let alert = NSAlert()
         alert.alertStyle = .informational
         alert.messageText = "Tackpad v\(release.version) is available"
-        alert.informativeText = "You are currently running v\(coordinator.updateChecker.currentVersion). Download the latest release from GitHub?"
-        alert.addButton(withTitle: "Download Update")
+        alert.informativeText = "You are currently running v\(coordinator.updateChecker.currentVersion). Download and install the update automatically?"
+        alert.addButton(withTitle: "Update & Relaunch")
         alert.addButton(withTitle: "Later")
         if alert.runModal() == .alertFirstButtonReturn {
-            NSWorkspace.shared.open(release.releaseURL)
+            coordinator.updateChecker.installAvailableUpdate()
         }
     }
 
