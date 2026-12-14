@@ -296,3 +296,9 @@ import Testing
     #expect(!UpdateScheduleLogic.shouldRunScheduledCheck(autoEnabled: true, lastCheck: sixDaysAgo, now: now))
     #expect(UpdateScheduleLogic.shouldRunScheduledCheck(autoEnabled: true, lastCheck: eightDaysAgo, now: now))
 }
+
+@Test func accessibilityStatusReflectsActiveTapWhenAttempted() {
+    let pm = PermissionsManager()
+    #expect(!pm.isAccessibilityGranted(activeEventTapGranted: false, tapAttempted: true))
+    #expect(pm.isAccessibilityGranted(activeEventTapGranted: true, tapAttempted: true))
+}

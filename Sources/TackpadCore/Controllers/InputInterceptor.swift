@@ -9,11 +9,25 @@ public final class InputInterceptor {
     private let lock = NSLock()
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
+    private var tapRunLoop: CFRunLoop?
     private var activeTapIsDefault = false
+    private var activeTapLocation: CGEventTapLocation = .cghidEventTap
+    private var tapStartAttempted = false
 
-    public var isDefaultTapActive: Bool { activeTapIsDefault }
+    public var isDefaultTapActive: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return activeTapIsDefault
+    }
+
+    public var hasAttemptedStart: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return tapStartAttempted
+    }
 
     private var cursorFrozen = false
+    private var frozenAnchor: CGPoint?
     private var modifiers = ModifierState()
 
     public init() {}
@@ -24,7 +38,10 @@ public final class InputInterceptor {
 
     public func start() {
         let wantsDefault = AXIsProcessTrusted() || CGPreflightPostEventAccess()
-        if eventTap != nil && activeTapIsDefault == wantsDefault {
+        lock.lock()
+        let alreadyRunning = (eventTap != nil && activeTapIsDefault == wantsDefault)
+        lock.unlock()
+        if alreadyRunning {
             return
         }
         stop()
@@ -38,10 +55,12 @@ public final class InputInterceptor {
             (1 << CGEventType.scrollWheel.rawValue)
 
         let selfPtr = Unmanaged.passUnretained(self).toOpaque()
-        // Attempt active filter tap first whenever trusted (or verify directly); fall back to listenOnly.
+        // Prefer .cghidEventTap so pointer deltas are intercepted before WindowServer moves the cursor sprite
+        // (CGAssociateMouseAndMouseCursorPosition only locks the cursor while the app is foreground).
         var createdModeDefault = true
+        var createdLocation: CGEventTapLocation = .cghidEventTap
         var tap = CGEvent.tapCreate(
-            tap: .cgSessionEventTap,
+            tap: .cghidEventTap,
             place: .headInsertEventTap,
             options: .defaultTap,
             eventsOfInterest: mask,
@@ -49,7 +68,19 @@ public final class InputInterceptor {
             userInfo: selfPtr
         )
         if tap == nil {
+            createdLocation = .cgSessionEventTap
+            tap = CGEvent.tapCreate(
+                tap: .cgSessionEventTap,
+                place: .headInsertEventTap,
+                options: .defaultTap,
+                eventsOfInterest: mask,
+                callback: Self.tapCallback,
+                userInfo: selfPtr
+            )
+        }
+        if tap == nil {
             createdModeDefault = false
+            createdLocation = .cgSessionEventTap
             tap = CGEvent.tapCreate(
                 tap: .cgSessionEventTap,
                 place: .headInsertEventTap,
@@ -59,50 +90,103 @@ public final class InputInterceptor {
                 userInfo: selfPtr
             )
         }
+
+        lock.lock()
+        tapStartAttempted = true
+        lock.unlock()
+
         guard let tap else { return }
 
         let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
-        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
-        CGEvent.tapEnable(tap: tap, enable: true)
+        guard let source else {
+            CFMachPortInvalidate(tap)
+            return
+        }
 
+        let readySem = DispatchSemaphore(value: 0)
+        var createdRunLoop: CFRunLoop?
+
+        let thread = Thread {
+            let rl = CFRunLoopGetCurrent()
+            CFRunLoopAddSource(rl, source, .commonModes)
+            CGEvent.tapEnable(tap: tap, enable: true)
+            createdRunLoop = rl
+            readySem.signal()
+            CFRunLoopRun()
+        }
+        thread.name = "com.local.tackpad.eventTap"
+        thread.qualityOfService = .userInteractive
+        thread.start()
+        readySem.wait()
+
+        lock.lock()
         eventTap = tap
         runLoopSource = source
+        tapRunLoop = createdRunLoop
         activeTapIsDefault = createdModeDefault
+        activeTapLocation = createdLocation
+        lock.unlock()
     }
 
     public func stop() {
         setCursorFrozen(false)
-        if let source = runLoopSource {
-            CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
-            runLoopSource = nil
-        }
-        if let tap = eventTap {
+
+        lock.lock()
+        let source = runLoopSource
+        let rl = tapRunLoop
+        let tap = eventTap
+        runLoopSource = nil
+        tapRunLoop = nil
+        eventTap = nil
+        activeTapIsDefault = false
+        lock.unlock()
+
+        if let tap {
             CGEvent.tapEnable(tap: tap, enable: false)
             CFMachPortInvalidate(tap)
-            eventTap = nil
         }
-        activeTapIsDefault = false
+        if let rl, let source {
+            CFRunLoopPerformBlock(rl, CFRunLoopMode.commonModes.rawValue) {
+                CFRunLoopRemoveSource(rl, source, .commonModes)
+                CFRunLoopStop(rl)
+            }
+            CFRunLoopWakeUp(rl)
+        }
     }
 
     public func refreshTapModeIfNeeded() {
         let canFilter = AXIsProcessTrusted() || CGPreflightPostEventAccess()
-        if eventTap == nil || (!activeTapIsDefault && canFilter) {
+        lock.lock()
+        let tap = eventTap
+        let isDefault = activeTapIsDefault
+        lock.unlock()
+
+        if let tap, !CGEvent.tapIsEnabled(tap: tap) {
+            CGEvent.tapEnable(tap: tap, enable: true)
+        }
+        if (tap == nil && (canFilter || CGPreflightListenEventAccess())) || (!isDefault && canFilter) {
             start()
         }
     }
 
     /// Re-attempts creating a `.defaultTap` when returning from System Settings.
     public func retryDefaultTapOnActivation() {
-        if !activeTapIsDefault {
+        lock.lock()
+        let isDefault = activeTapIsDefault
+        lock.unlock()
+        if !isDefault {
             stop()
             start()
         }
     }
 
     public func setCursorFrozen(_ frozen: Bool) {
+        let anchorPoint: CGPoint? = frozen ? CGEvent(source: nil)?.location : nil
+
         lock.lock()
         let changed = (cursorFrozen != frozen)
         cursorFrozen = frozen
+        frozenAnchor = frozen ? (frozenAnchor ?? anchorPoint) : nil
         lock.unlock()
 
         if changed {
@@ -130,7 +214,10 @@ public final class InputInterceptor {
 
     private func handleEvent(proxy: CGEventTapProxy, type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-            if let tap = eventTap {
+            lock.lock()
+            let tap = eventTap
+            lock.unlock()
+            if let tap {
                 CGEvent.tapEnable(tap: tap, enable: true)
             }
             return Unmanaged.passUnretained(event)
@@ -149,11 +236,23 @@ public final class InputInterceptor {
 
         lock.lock()
         let isFrozen = cursorFrozen
+        let anchor = frozenAnchor
+        let tapLocation = activeTapLocation
         lock.unlock()
 
         if isFrozen {
             switch type {
-            case .mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged, .scrollWheel:
+            case .mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged:
+                // Pin cursor position when backgrounded (CGAssociateMouseAndMouseCursorPosition only applies
+                // while foreground, and .cgSessionEventTap runs after WindowServer updates cursor position).
+                if let anchor {
+                    let loc = event.location
+                    if tapLocation != .cghidEventTap || abs(loc.x - anchor.x) > 0.5 || abs(loc.y - anchor.y) > 0.5 {
+                        CGWarpMouseCursorPosition(anchor)
+                    }
+                }
+                return nil
+            case .scrollWheel:
                 return nil
             default:
                 break

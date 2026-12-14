@@ -83,8 +83,8 @@ public final class TackpadCoordinator: ObservableObject {
     }
 
     public func start() {
-        refreshSystemState()
         inputInterceptor.start()
+        refreshSystemState()
 
         multitouchMonitor.start { [weak self] contacts, timestamp in
             guard let self else { return }
@@ -143,7 +143,10 @@ public final class TackpadCoordinator: ObservableObject {
         let bright = displayController.getBrightness()
         let kb = keyboardLightController.getBrightness()
         inputInterceptor.refreshTapModeIfNeeded()
-        let ax = permissionsManager.isAccessibilityGranted(activeEventTapGranted: inputInterceptor.isDefaultTapActive)
+        let ax = permissionsManager.isAccessibilityGranted(
+            activeEventTapGranted: inputInterceptor.isDefaultTapActive,
+            tapAttempted: inputInterceptor.hasAttemptedStart
+        )
         let im = permissionsManager.isInputMonitoringGranted()
         let ext = displayController.externalDisplayCount()
 

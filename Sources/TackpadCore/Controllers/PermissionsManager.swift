@@ -7,7 +7,10 @@ import ServiceManagement
 public final class PermissionsManager {
     public init() {}
 
-    public func isAccessibilityGranted(activeEventTapGranted: Bool = false) -> Bool {
+    public func isAccessibilityGranted(activeEventTapGranted: Bool = false, tapAttempted: Bool = false) -> Bool {
+        if tapAttempted {
+            return activeEventTapGranted
+        }
         let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: false] as CFDictionary
         return AXIsProcessTrustedWithOptions(options) || CGPreflightPostEventAccess() || activeEventTapGranted
     }
