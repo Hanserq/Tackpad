@@ -1,0 +1,1932 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tackpad — Your MacBook trackpad edges, finally useful</title>
+<meta name="description" content="Tackpad is a free, offline macOS menu bar utility that turns the edges of your MacBook trackpad into volume, brightness, keyboard backlight, clipboard history and app switching controls.">
+<meta name="theme-color" content="#FFF5F7">
+<meta property="og:title" content="Tackpad — Your MacBook trackpad edges, finally useful">
+<meta property="og:description" content="Sound, display brightness, keyboard backlight, clipboard history and app switching — on the edges of your trackpad. Free, offline, open source.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23ED6E89'/%3E%3Crect x='14' y='18' width='36' height='28' rx='6' fill='%23FFF5F7'/%3E%3Crect x='20' y='24' width='24' height='3' rx='1.5' fill='%23ED6E89'/%3E%3Crect x='20' y='31' width='16' height='3' rx='1.5' fill='%23ED6E89' opacity='.6'/%3E%3Crect x='20' y='38' width='20' height='3' rx='1.5' fill='%23ED6E89' opacity='.35'/%3E%3C/svg%3E">
+<style>
+/* ---------- Design tokens ---------- */
+:root{
+  --accent:#ED6E89;
+  --accent-deep:#D9536F;
+  --accent-soft:rgba(237,110,137,.14);
+  --blush:#FFF5F7;
+  --paper:#FBFBFD;
+  --ink:#1D1D1F;
+  --bg:#FFF5F7;
+  --bg-2:#FFF0F3;
+  --surface:#FFFFFF;
+  --surface-2:#FFF7F9;
+  --text:#1D1D1F;
+  --muted:#6E6E73;
+  --line:rgba(29,29,31,.09);
+  --line-strong:rgba(29,29,31,.16);
+  --shadow-sm:0 2px 8px rgba(29,29,31,.06);
+  --shadow:0 18px 50px rgba(29,29,31,.10);
+  --shadow-lg:0 40px 110px rgba(29,29,31,.16);
+  --radius:24px;
+  --radius-sm:16px;
+  --dock-blur:blur(22px) saturate(180%);
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Helvetica Neue",Helvetica,Arial,sans-serif;
+  --mono:"SF Mono",ui-monospace,Menlo,Consolas,monospace;
+  --nav-h:64px;
+  color-scheme:light;
+}
+html[data-theme="dark"]{
+  --bg:#141014;
+  --bg-2:#1A1317;
+  --surface:#1D1D1F;
+  --surface-2:#241A1E;
+  --text:#FBFBFD;
+  --ink:#FBFBFD;
+  --muted:#A9A2A6;
+  --line:rgba(255,255,255,.10);
+  --line-strong:rgba(255,255,255,.20);
+  --accent-soft:rgba(237,110,137,.20);
+  --shadow-sm:0 2px 10px rgba(0,0,0,.35);
+  --shadow:0 20px 60px rgba(0,0,0,.45);
+  --shadow-lg:0 44px 120px rgba(0,0,0,.6);
+  color-scheme:dark;
+}
+
+/* ---------- Base ---------- */
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:calc(var(--nav-h) + 18px);-webkit-text-size-adjust:100%}
+body{
+  margin:0;
+  font-family:var(--font);
+  color:var(--text);
+  background:
+    radial-gradient(1200px 620px at 12% -10%, var(--blush) 0%, transparent 62%),
+    radial-gradient(900px 520px at 92% 0%, rgba(237,110,137,.10) 0%, transparent 60%),
+    var(--bg);
+  line-height:1.55;
+  -webkit-font-smoothing:antialiased;
+  overflow-x:hidden;
+}
+html[data-theme="dark"] body{
+  background:
+    radial-gradient(1200px 620px at 12% -10%, rgba(237,110,137,.14) 0%, transparent 62%),
+    radial-gradient(900px 520px at 92% 0%, rgba(237,110,137,.10) 0%, transparent 60%),
+    var(--bg);
+}
+img{max-width:100%;height:auto;display:block}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:8px}
+h1,h2,h3,h4{margin:0;line-height:1.1;letter-spacing:-.03em;font-weight:700}
+p{margin:0}
+.wrap{width:min(1180px,92vw);margin-inline:auto}
+.mono{font-family:var(--mono);font-size:.82em}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+
+/* ---------- Nav ---------- */
+.nav{
+  position:sticky;top:0;z-index:70;
+  height:var(--nav-h);
+  display:flex;align-items:center;
+  background:color-mix(in srgb, var(--bg) 82%, transparent);
+  -webkit-backdrop-filter:blur(20px) saturate(160%);
+  backdrop-filter:blur(20px) saturate(160%);
+  border-bottom:1px solid var(--line);
+}
+.nav .wrap{display:flex;align-items:center;gap:26px;height:100%}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:-.02em;font-size:17px}
+.brand-mark{
+  width:26px;height:26px;border-radius:8px;display:grid;place-items:center;
+  background:linear-gradient(160deg,#F58EA5,var(--accent));
+  color:#fff;font-size:13px;font-weight:800;
+  box-shadow:0 6px 16px rgba(237,110,137,.35), inset 0 1px 0 rgba(255,255,255,.4);
+}
+.nav-links{display:flex;align-items:center;gap:22px;margin-left:8px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}
+.nav-links::-webkit-scrollbar{display:none}
+.nav-links a{font-size:14px;color:var(--muted);white-space:nowrap;padding:6px 2px;transition:color .18s}
+.nav-links a:hover{color:var(--text)}
+.nav-actions{display:flex;align-items:center;gap:10px;margin-left:auto}
+.icon-btn{
+  width:36px;height:36px;border-radius:11px;display:grid;place-items:center;
+  border:1px solid var(--line);background:var(--surface);color:var(--text);
+  box-shadow:var(--shadow-sm);transition:transform .18s, border-color .18s;
+}
+.icon-btn:hover{transform:translateY(-1px);border-color:var(--line-strong)}
+.icon-btn svg{width:17px;height:17px}
+html[data-theme="light"] .icon-moon{display:none}
+html[data-theme="dark"] .icon-sun{display:none}
+
+/* ---------- Buttons ---------- */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:9px;
+  padding:12px 20px;border-radius:14px;font-size:14.5px;font-weight:600;
+  border:1px solid transparent;transition:transform .18s, box-shadow .18s, background .18s, border-color .18s;
+  white-space:nowrap;
+}
+.btn:hover{transform:translateY(-1px)}
+.btn:active{transform:translateY(0)}
+.btn-primary{
+  background:linear-gradient(180deg,#F4869D,var(--accent));
+  color:#fff;box-shadow:0 10px 26px rgba(237,110,137,.34), inset 0 1px 0 rgba(255,255,255,.4);
+}
+.btn-primary:hover{box-shadow:0 16px 34px rgba(237,110,137,.42), inset 0 1px 0 rgba(255,255,255,.4)}
+.btn-ghost{background:var(--surface);color:var(--text);border-color:var(--line);box-shadow:var(--shadow-sm)}
+.btn-ghost:hover{border-color:var(--line-strong)}
+.btn-blush{background:var(--accent-soft);color:var(--accent-deep);border-color:rgba(237,110,137,.28)}
+html[data-theme="dark"] .btn-blush{color:#F9A6B7}
+.btn.small{padding:9px 15px;font-size:13px;border-radius:11px}
+.btn svg{width:16px;height:16px}
+
+/* ---------- Hero ---------- */
+.hero{padding:70px 0 34px;text-align:center;position:relative}
+.eyebrow{
+  display:inline-flex;align-items:center;gap:8px;
+  padding:6px 13px 6px 8px;border-radius:999px;
+  background:var(--surface);border:1px solid var(--line);
+  font-size:12.5px;font-weight:600;color:var(--muted);box-shadow:var(--shadow-sm);
+}
+.eyebrow .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+.hero h1{font-size:clamp(34px,6.2vw,64px);margin:22px auto 0;max-width:16ch;letter-spacing:-.045em}
+.hero h1 em{font-style:normal;color:var(--accent);position:relative;white-space:nowrap}
+.hero h1 em::after{
+  content:"";position:absolute;left:2%;right:2%;bottom:.04em;height:.16em;
+  background:linear-gradient(90deg,rgba(237,110,137,.28),rgba(237,110,137,.12));
+  border-radius:999px;z-index:-1;
+}
+.hero p.lede{max-width:60ch;margin:20px auto 0;color:var(--muted);font-size:clamp(15px,2vw,17.5px)}
+.hero-cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:30px}
+.hero-meta{display:flex;gap:18px;justify-content:center;flex-wrap:wrap;margin-top:22px;color:var(--muted);font-size:12.5px}
+.hero-meta span{display:inline-flex;align-items:center;gap:6px}
+.hero-meta svg{width:14px;height:14px;color:var(--accent)}
+
+/* ---------- Section shell ---------- */
+section{padding:52px 0}
+.sec-head{max-width:64ch;margin:0 auto 30px;text-align:center}
+.sec-head.left{margin-inline:0;text-align:left}
+.kicker{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+.sec-head h2{font-size:clamp(25px,3.5vw,38px);margin-top:10px}
+.sec-head p{margin-top:12px;color:var(--muted);font-size:15.5px}
+.card{
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  box-shadow:var(--shadow-sm);
+}
+
+/* ---------- MacBook stage ---------- */
+.stage-shell{
+  position:relative;border-radius:32px;padding:18px;
+  background:
+    radial-gradient(120% 100% at 50% 0%, rgba(237,110,137,.22), transparent 62%),
+    linear-gradient(180deg, var(--surface-2), var(--surface));
+  border:1px solid var(--line);
+  box-shadow:var(--shadow-lg);
+  overflow:hidden;
+}
+html[data-theme="dark"] .stage-shell{
+  background:radial-gradient(120% 100% at 50% 0%, rgba(237,110,137,.20), transparent 62%), linear-gradient(180deg,#221A1E,#171114);
+}
+.mac-stage{
+  position:relative;width:100%;aspect-ratio:1582/994;border-radius:20px;overflow:hidden;
+  background:#FEFEFE;
+  box-shadow:inset 0 0 0 1px rgba(29,29,31,.07), 0 12px 30px rgba(29,29,31,.10);
+}
+html[data-theme="dark"] .mac-stage{box-shadow:inset 0 0 0 1px rgba(255,255,255,.12), 0 12px 34px rgba(0,0,0,.5)}
+.mac-stage img.mac-photo{
+  position:absolute;inset:0;width:100%;height:100%;object-fit:contain;
+  user-select:none;-webkit-user-drag:none;
+}
+html[data-theme="dark"] .mac-stage img.mac-photo{filter:brightness(.94) saturate(.96)}
+.mac-overlay{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.mac-overlay .hit-rect{fill:transparent;pointer-events:all;cursor:pointer}
+.mac-overlay .edge-band{fill:none;stroke-width:4;stroke-linecap:round;opacity:0;transition:opacity .32s ease, stroke-width .32s ease}
+.mac-stage[data-edge="top"] .edge-top,
+.mac-stage[data-edge="right"] .edge-right,
+.mac-stage[data-edge="bottom"] .edge-bottom,
+.mac-stage[data-edge="left"] .edge-left{opacity:1;stroke-width:7}
+.mac-stage[data-edge="top"] .edge-top{filter:url(#glowSoft)}
+.key-legend{
+  fill:var(--accent);font-family:var(--font);font-weight:600;
+  font-size:19px;text-anchor:middle;dominant-baseline:central;
+  opacity:calc(.16 + var(--keylight,0) * .84);
+  transition:opacity .3s ease;
+  filter:drop-shadow(0 0 calc(var(--keylight,0) * 8px) rgba(255,166,186,.95));
+  pointer-events:none;
+}
+.stage-caption{
+  display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;
+  margin-top:14px;padding:0 6px;
+}
+.caption-text{font-size:13.5px;color:var(--muted);min-height:20px}
+.caption-text b{color:var(--text)}
+.edge-tabs{display:inline-flex;gap:4px;padding:4px;border-radius:13px;background:var(--surface-2);border:1px solid var(--line)}
+.edge-tab{
+  padding:7px 13px;border-radius:9px;font-size:12.5px;font-weight:600;color:var(--muted);
+  transition:background .18s,color .18s,box-shadow .18s;
+}
+.edge-tab[aria-selected="true"]{background:var(--surface);color:var(--text);box-shadow:var(--shadow-sm)}
+.edge-tab:hover{color:var(--text)}
+
+/* ---------- MacBook Pro display ---------- */
+.display-shell{display:flex;flex-direction:column;align-items:center;gap:22px}
+.display-frame{
+  width:100%;max-width:1080px;padding:11px 11px 14px;border-radius:28px;
+  background:linear-gradient(180deg,#2B2B2F,#141416 62%,#0C0C0E);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.16),
+    inset 0 -1px 0 rgba(255,255,255,.05),
+    0 0 0 1px rgba(255,255,255,.06),
+    0 34px 80px rgba(0,0,0,.34);
+  position:relative;
+}
+.display-frame::after{
+  content:"";position:absolute;left:50%;bottom:-13px;transform:translateX(-50%);
+  width:170px;height:14px;border-radius:0 0 10px 10px;
+  background:linear-gradient(180deg,#2a2a2e,#111);
+  box-shadow:0 6px 16px rgba(0,0,0,.35);
+}
+.screen{
+  position:relative;aspect-ratio:16/10;border-radius:18px;overflow:hidden;
+  background:#0A0A0C;
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.7), inset 0 0 22px rgba(0,0,0,.6);
+  container-type:inline-size;
+  font-size:clamp(8px,1.02cqw,12px);
+}
+.screen .desktop{
+  position:absolute;inset:0;
+  background:
+    radial-gradient(90% 80% at 22% 18%, #F8C3CE 0%, transparent 55%),
+    radial-gradient(80% 90% at 82% 12%, #FBE1E6 0%, transparent 52%),
+    radial-gradient(100% 100% at 60% 100%, #3B2230 0%, transparent 70%),
+    linear-gradient(160deg,#2A1A23,#4A2A38 46%,#1B1116);
+  transition:filter .35s ease;
+}
+.screen.warm .desktop{filter:sepia(.18) saturate(1.18) hue-rotate(-8deg)}
+.screen.dim .desktop{filter:brightness(.68)}
+.screen.warm.dim .desktop{filter:sepia(.18) saturate(1.18) hue-rotate(-8deg) brightness(.68)}
+.desktop-shape{position:absolute;border-radius:50%;filter:blur(18px);opacity:.55}
+.desktop-shape.s1{width:46%;height:58%;left:-8%;top:26%;background:#9C4B66}
+.desktop-shape.s2{width:38%;height:40%;right:4%;bottom:-6%;background:#ED6E89;opacity:.32}
+
+/* Notch + camera */
+.display-notch{
+  position:absolute;top:0;left:50%;transform:translateX(-50%);
+  width:14.5%;min-width:88px;height:3.4%;
+  background:linear-gradient(180deg,#050506,#101012);
+  border-radius:0 0 9px 9px;
+  z-index:6;display:flex;align-items:center;justify-content:flex-end;
+  padding-right:8px;
+  box-shadow:0 2px 6px rgba(0,0,0,.6);
+}
+.display-notch .lens{
+  width:5px;height:5px;border-radius:50%;
+  background:radial-gradient(circle at 35% 35%,#4E5A72,#0B0E16 62%);
+  box-shadow:0 0 0 1.5px rgba(255,255,255,.05), inset 0 0 2px rgba(120,160,255,.7);
+}
+
+/* Menu bar */
+.menubar{
+  position:absolute;top:0;left:0;right:0;height:4.6%;
+  display:flex;align-items:center;gap:.9em;
+  padding:0 1em;z-index:5;
+  font-size:.95em;font-weight:500;color:rgba(255,255,255,.94);
+  background:rgba(30,22,27,.42);
+  -webkit-backdrop-filter:blur(18px) saturate(150%);
+  backdrop-filter:blur(18px) saturate(150%);
+  border-bottom:1px solid rgba(255,255,255,.08);
+  white-space:nowrap;
+}
+.menubar .mb-left{display:flex;align-items:center;gap:.9em;min-width:0;overflow:hidden}
+.menubar .mb-right{margin-left:auto;display:flex;align-items:center;gap:.8em}
+.menubar .apple{width:1.15em;height:1.15em;opacity:.95}
+.menubar .tackpad-menu{
+  display:inline-flex;align-items:center;gap:.35em;padding:.1em .4em .1em .25em;border-radius:.4em;
+  background:rgba(237,110,137,.22);border:1px solid rgba(255,255,255,.14);
+}
+.menubar .tackpad-menu i{
+  width:1em;height:1em;border-radius:.28em;display:grid;place-items:center;
+  background:linear-gradient(160deg,#F58EA5,#ED6E89);color:#fff;font-size:.72em;font-weight:800;font-style:normal;
+}
+.menubar svg{width:1.05em;height:1.05em;opacity:.92}
+
+/* Desktop window */
+.desk-window{
+  position:absolute;left:8%;top:21%;width:52%;height:53%;
+  border-radius:1.1em;overflow:hidden;
+  background:rgba(28,22,26,.62);
+  -webkit-backdrop-filter:blur(16px) saturate(140%);
+  backdrop-filter:blur(16px) saturate(140%);
+  border:1px solid rgba(255,255,255,.16);
+  box-shadow:0 2em 4em rgba(0,0,0,.35);
+  transition:filter .35s ease;
+}
+.desk-window .win-bar{
+  height:2.2em;display:flex;align-items:center;gap:.42em;padding:0 .8em;
+  background:rgba(255,255,255,.08);border-bottom:1px solid rgba(255,255,255,.08);
+}
+.tl{width:.66em;height:.66em;border-radius:50%}
+.tl.r{background:#FF5F57}.tl.y{background:#FEBC2E}.tl.g{background:#28C840}
+.win-bar .win-title{margin-left:.5em;font-size:.82em;color:rgba(255,255,255,.6)}
+.win-body{display:flex;height:calc(100% - 2.2em)}
+.win-side{
+  width:26%;padding:.85em .7em;display:flex;flex-direction:column;gap:.55em;
+  background:rgba(255,255,255,.05);border-right:1px solid rgba(255,255,255,.07);
+}
+.win-side span{height:.42em;border-radius:.3em;background:rgba(255,255,255,.18)}
+.win-side span:nth-child(2){width:78%}
+.win-side span:nth-child(3){width:88%}
+.win-side span:nth-child(4){width:64%}
+.win-side span:nth-child(5){width:73%}
+.win-main{flex:1;padding:1em 1.1em;display:flex;flex-direction:column;gap:.7em}
+.win-main .h{height:.62em;width:44%;border-radius:.3em;background:rgba(255,255,255,.42)}
+.win-main .p{height:.38em;width:92%;border-radius:.3em;background:rgba(255,255,255,.18)}
+.win-main .p.short{width:66%}
+.win-main .pill-row{display:flex;gap:.4em;margin-top:auto}
+.win-main .pill-row b{
+  height:1.5em;flex:1;border-radius:.5em;background:rgba(255,255,255,.12);
+  border:1px solid rgba(255,255,255,.10);display:block;
+}
+.win-main .pill-row b:first-child{background:linear-gradient(180deg,rgba(237,110,137,.85),rgba(217,83,111,.85))}
+
+/* Dock */
+.desk-dock{
+  position:absolute;left:50%;bottom:2.2%;transform:translateX(-50%);
+  display:flex;align-items:flex-end;gap:.55em;padding:.55em .7em;
+  border-radius:1.2em;
+  background:rgba(255,255,255,.14);
+  border:1px solid rgba(255,255,255,.22);
+  -webkit-backdrop-filter:var(--dock-blur);
+  backdrop-filter:var(--dock-blur);
+  box-shadow:0 1.2em 2.4em rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.35);
+}
+.desk-dock .dock-app{width:2.9em;height:2.9em;border-radius:.72em;display:grid;place-items:center;box-shadow:0 .3em .6em rgba(0,0,0,.3);transition:transform .18s}
+.desk-dock .dock-app:hover{transform:translateY(-.35em) scale(1.06)}
+.desk-dock .dock-app svg{width:60%;height:60%;color:#fff}
+.desk-dock .dock-dot{position:absolute;bottom:-.42em;width:.22em;height:.22em;border-radius:50%;background:rgba(255,255,255,.7)}
+.da-finder{background:linear-gradient(160deg,#3FA9F5,#1467C6)}
+.da-safari{background:linear-gradient(160deg,#6ED3FF,#1E7BE8)}
+.da-xcode{background:linear-gradient(160deg,#3DA0F0,#0C63BE)}
+.da-messages{background:linear-gradient(160deg,#74E88B,#22B24B)}
+.da-terminal{background:linear-gradient(160deg,#4A4A4E,#17171A)}
+.da-tackpad{background:linear-gradient(160deg,#F58EA5,#ED6E89)}
+.dock-app{position:relative}
+
+/* ---------- HUD overlays inside screen ---------- */
+.screen-overlay{
+  position:absolute;inset:0;z-index:7;display:flex;flex-direction:column;
+  align-items:center;justify-content:flex-start;padding-top:5.4%;
+  pointer-events:none;
+}
+.screen-overlay[hidden]{display:none}
+.screen-overlay > *{pointer-events:auto}
+
+/* Liquid Glass notch pill */
+.notch-pill{
+  position:relative;height:44px;max-width:100%;
+  display:flex;align-items:center;gap:18px;
+  padding:0 20px;border-radius:22px;
+  background:linear-gradient(180deg,rgba(38,31,35,.90),rgba(22,17,20,.86));
+  -webkit-backdrop-filter:blur(26px) saturate(170%);
+  backdrop-filter:blur(26px) saturate(170%);
+  box-shadow:0 18px 40px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.06);
+  color:#FBFBFD;
+}
+.notch-pill::before{
+  content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;
+  background:linear-gradient(180deg,rgba(255,255,255,0.32),rgba(255,255,255,0.09));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude;
+  pointer-events:none;
+}
+.meter{display:flex;align-items:center;gap:8px}
+.meter-icon{width:15px;height:15px;color:rgba(255,255,255,.72);flex:none}
+.meter-segs{display:flex;gap:2px}
+.meter-segs button{
+  width:4px;height:12px;border-radius:1.5px;padding:0;
+  background:rgba(255,255,255,.16);transition:background .16s, box-shadow .16s;
+}
+.meter-segs button.on{background:#fff;box-shadow:0 0 8px rgba(255,255,255,.55)}
+.meter-segs button:hover{background:rgba(255,255,255,.45)}
+.meter-label{font-size:9.5px;letter-spacing:.02em;color:rgba(255,255,255,.5);width:0;overflow:hidden;white-space:nowrap}
+.notch-pill:hover .meter-label{width:auto}
+.notch-pill .pill-hint{
+  font-size:9px;color:rgba(255,255,255,.45);border-left:1px solid rgba(255,255,255,.14);
+  padding-left:14px;white-space:nowrap;
+}
+
+/* Edge video slots */
+.edge-video{
+  position:absolute;inset:0;width:100%;height:100%;object-fit:cover;
+  border-radius:inherit;z-index:9;display:none;
+}
+.edge-media{position:absolute;inset:0;display:contents}
+
+/* ---------- Clipboard train ---------- */
+.train-wrap{width:100%;max-width:min(940px,100%);padding:0 2%;display:flex;flex-direction:column;align-items:center;gap:10px;position:relative}
+.overlay-head{display:flex;align-items:center;justify-content:space-between;width:100%;gap:10px;margin-bottom:2px}
+.overlay-title{display:flex;align-items:center;gap:8px;font-size:11px;color:rgba(255,255,255,.72);font-weight:600}
+.overlay-title .live-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px rgba(237,110,137,.25)}
+.seg-toggle{display:inline-flex;gap:2px;padding:2px;border-radius:8px;background:rgba(20,16,18,.55);border:1px solid rgba(255,255,255,.14)}
+.seg-toggle button{padding:3px 8px;border-radius:6px;font-size:8.5px;font-weight:600;color:rgba(255,255,255,.62);transition:.18s;line-height:1.4}
+.seg-toggle button[aria-selected="true"]{background:rgba(255,255,255,.92);color:#1D1D1F}
+.train-track{
+  display:flex;align-items:stretch;gap:8px;overflow-x:auto;width:100%;
+  padding:8px 4px 10px;scrollbar-width:none;
+  scroll-snap-type:x proximity;
+}
+.train-track::-webkit-scrollbar{display:none}
+.train-divider{
+  flex:none;width:1px;background:linear-gradient(180deg,transparent,rgba(255,255,255,.35),transparent);
+  margin:0 2px;position:relative;
+}
+.train-divider span{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-90deg);
+  font-size:7.5px;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.4);
+  background:#221A1E;padding:2px 4px;border-radius:4px;white-space:nowrap;
+}
+.clip-card{
+  position:relative;flex:none;width:168px;min-height:62px;padding:9px 11px;
+  border-radius:14px;text-align:left;
+  background:linear-gradient(180deg,rgba(44,36,40,.94),rgba(26,20,23,.92));
+  -webkit-backdrop-filter:blur(20px) saturate(160%);
+  backdrop-filter:blur(20px) saturate(160%);
+  color:#FBFBFD;scroll-snap-align:center;
+  box-shadow:0 10px 24px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.05);
+  transition:transform .2s, box-shadow .2s;
+  display:flex;flex-direction:column;gap:4px;
+}
+.clip-card:hover{transform:translateY(-2px)}
+.clip-card::after{
+  content:"";position:absolute;inset:0;border-radius:14px;padding:1px;
+  background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,.05));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none;
+}
+.clip-card[aria-current="true"]{
+  background:
+    linear-gradient(180deg,rgba(44,36,40,.96),rgba(26,20,23,.94)) padding-box,
+    linear-gradient(140deg,var(--accent),#FFB3C4 46%,rgba(237,110,137,.55)) border-box;
+  border:1px solid transparent;
+}
+.clip-card[aria-current="true"]::after{background:linear-gradient(140deg,rgba(237,110,137,.9),rgba(255,179,196,.55),rgba(237,110,137,.35));opacity:.9}
+.clip-card .clip-kicker{font-size:8px;letter-spacing:.09em;text-transform:uppercase;color:rgba(255,255,255,.45);display:flex;align-items:center;gap:5px}
+.clip-card .clip-text{font-size:10.5px;line-height:1.35;color:rgba(255,255,255,.92);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.clip-card .clip-domain{font-size:9px;color:var(--accent);display:flex;align-items:center;gap:4px}
+.clip-card .clip-badge{
+  position:absolute;top:-6px;right:-6px;background:linear-gradient(180deg,#F4869D,var(--accent));
+  color:#fff;font-size:8.5px;font-weight:700;padding:2px 6px;border-radius:999px;
+  box-shadow:0 4px 10px rgba(237,110,137,.5);
+}
+.clip-card .clip-thumb{
+  height:26px;border-radius:6px;
+  background:linear-gradient(135deg,#8E5C6E,#3B2A32 60%,#241A1E);
+  border:1px solid rgba(255,255,255,.12);position:relative;overflow:hidden;
+}
+.clip-card .clip-thumb::after{content:"";position:absolute;inset:0;background:linear-gradient(120deg,transparent 40%,rgba(255,255,255,.22) 50%,transparent 60%)}
+.clip-card.deleted{opacity:.55;width:126px}
+.clip-card .check{
+  position:absolute;top:7px;right:7px;width:14px;height:14px;border-radius:50%;
+  border:1.5px solid rgba(255,255,255,.4);display:none;place-items:center;
+}
+.train-track.selecting .check{display:grid}
+.clip-card.picked .check{background:var(--accent);border-color:var(--accent)}
+.clip-card.picked .check::after{content:"";width:5px;height:3px;border-left:1.5px solid #fff;border-bottom:1.5px solid #fff;transform:rotate(-45deg) translateY(-1px)}
+
+.actions-menu{
+  position:absolute;z-index:12;min-width:190px;padding:6px;border-radius:14px;
+  background:rgba(30,24,27,.96);border:1px solid rgba(255,255,255,.14);
+  -webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);
+  box-shadow:0 24px 50px rgba(0,0,0,.5);color:#FBFBFD;
+  display:none;flex-direction:column;
+}
+.actions-menu.open{display:flex}
+.actions-menu button{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:7px 9px;border-radius:8px;font-size:10.5px;text-align:left;color:rgba(255,255,255,.9);
+}
+.actions-menu button:hover{background:rgba(237,110,137,.22)}
+.actions-menu button .key{font-family:var(--mono);font-size:8.5px;color:rgba(255,255,255,.4)}
+.actions-menu .sep{height:1px;background:rgba(255,255,255,.1);margin:4px 2px}
+.actions-menu .danger{color:#FF8FA0}
+
+.holdup-bar{
+  display:none;align-items:center;gap:6px;padding:5px 6px 5px 12px;border-radius:999px;
+  background:rgba(30,24,27,.94);border:1px solid rgba(255,255,255,.16);
+  -webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);
+  box-shadow:0 16px 34px rgba(0,0,0,.45);color:#FBFBFD;font-size:10px;
+}
+.holdup-bar.show{display:flex}
+.holdup-bar .count{color:rgba(255,255,255,.6);margin-right:4px}
+.holdup-bar button{padding:6px 11px;border-radius:999px;background:rgba(255,255,255,.12);font-size:9.5px;font-weight:600;color:#fff}
+.holdup-bar button.primary{background:linear-gradient(180deg,#F4869D,var(--accent));box-shadow:0 6px 14px rgba(237,110,137,.4)}
+.holdup-bar button.ghost{background:transparent;color:rgba(255,255,255,.65)}
+
+.cancel-pill{
+  display:none;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;
+  background:linear-gradient(180deg,#FF5F57,#E0382F);color:#fff;font-size:9.5px;font-weight:700;
+  letter-spacing:.01em;box-shadow:0 12px 26px rgba(224,56,47,.45);
+}
+.cancel-pill.show{display:flex}
+.cancel-pill::before{content:"";width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.9)}
+
+/* ---------- App switcher ---------- */
+.switcher{display:flex;flex-direction:column;align-items:center;gap:10px;width:100%;max-width:min(440px,96%)}
+.app-strip{display:flex;align-items:flex-end;gap:14px;padding:10px 18px;border-radius:20px;
+  background:rgba(30,24,27,.86);border:1px solid rgba(255,255,255,.14);
+  -webkit-backdrop-filter:blur(24px) saturate(160%);backdrop-filter:blur(24px) saturate(160%);
+  box-shadow:0 20px 44px rgba(0,0,0,.42);
+}
+.app-strip button{display:flex;flex-direction:column;align-items:center;gap:5px;color:rgba(255,255,255,.62);font-size:8.5px;transition:transform .2s,color .2s;position:relative}
+.app-strip .app-icon{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;color:#fff;box-shadow:0 4px 10px rgba(0,0,0,.3)}
+.app-strip .app-icon svg{width:60%;height:60%}
+.app-strip button.active{transform:translateY(-4px) scale(1.16);color:#fff}
+.app-strip button.active .app-icon{box-shadow:0 0 0 2px rgba(255,255,255,.9), 0 8px 20px rgba(237,110,137,.5)}
+.app-strip .badge{
+  position:absolute;top:-8px;right:-10px;background:var(--accent);color:#fff;
+  font-size:8px;font-weight:700;padding:1px 5px;border-radius:999px;
+  border:1px solid rgba(255,255,255,.5);
+}
+.windows-panel{
+  min-width:250px;max-width:88%;padding:8px;border-radius:14px;
+  background:rgba(28,22,25,.96);border:1px solid rgba(255,255,255,.14);
+  -webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);
+  box-shadow:0 22px 44px rgba(0,0,0,.5);color:#FBFBFD;
+}
+.windows-panel .panel-label{font-size:7.5px;text-transform:uppercase;letter-spacing:.1em;color:rgba(255,255,255,.4);padding:4px 8px 6px}
+.windows-panel button{
+  display:flex;align-items:center;gap:8px;width:100%;text-align:left;
+  padding:7px 8px;border-radius:8px;font-size:10px;color:rgba(255,255,255,.88);
+}
+.windows-panel button:hover{background:rgba(237,110,137,.2)}
+.windows-panel button .win-ico{width:16px;height:13px;border-radius:3px;border:1px solid rgba(255,255,255,.3);flex:none;background:linear-gradient(160deg,rgba(255,255,255,.2),transparent)}
+.windows-panel button .win-ico.full{background:linear-gradient(160deg,var(--accent),rgba(237,110,137,.4));border-color:transparent}
+.windows-panel button .tag{margin-left:auto;font-size:7.5px;color:rgba(255,255,255,.45);border:1px solid rgba(255,255,255,.16);padding:1px 5px;border-radius:999px}
+.browser-row{display:flex;gap:10px;padding:4px 8px 2px;flex-wrap:wrap}
+.browser-chip{font-size:8px;color:rgba(255,255,255,.7);border:1px solid rgba(255,255,255,.16);padding:2px 6px;border-radius:999px;background:rgba(255,255,255,.05)}
+.browser-chip.sel{background:var(--accent-soft);border-color:rgba(237,110,137,.5);color:#FFD3DD}
+
+/* ---------- Feature grid ---------- */
+.grid{display:grid;gap:16px}
+.grid.cols-4{grid-template-columns:repeat(4,1fr)}
+.grid.cols-3{grid-template-columns:repeat(3,1fr)}
+.grid.cols-2{grid-template-columns:repeat(2,1fr)}
+.feature{
+  padding:22px;border-radius:var(--radius-sm);
+  background:var(--surface);border:1px solid var(--line);
+  box-shadow:var(--shadow-sm);position:relative;overflow:hidden;
+  transition:transform .22s, box-shadow .22s, border-color .22s;
+}
+.feature:hover{transform:translateY(-3px);box-shadow:var(--shadow);border-color:rgba(237,110,137,.3)}
+.feature::before{
+  content:"";position:absolute;right:-40px;top:-46px;width:120px;height:120px;border-radius:50%;
+  background:radial-gradient(circle,var(--accent-soft),transparent 68%);opacity:.85;
+}
+.feature .f-icon{
+  width:38px;height:38px;border-radius:11px;display:grid;place-items:center;margin-bottom:14px;
+  background:linear-gradient(160deg,rgba(237,110,137,.20),rgba(237,110,137,.06));
+  border:1px solid rgba(237,110,137,.24);color:var(--accent-deep);
+  position:relative;z-index:1;
+}
+html[data-theme="dark"] .feature .f-icon{color:#F9A6B7}
+.feature .f-icon svg{width:19px;height:19px}
+.feature h3{font-size:16px;letter-spacing:-.02em;position:relative;z-index:1}
+.feature .f-tag{
+  display:inline-block;font-size:10px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--accent-deep);background:var(--accent-soft);padding:2px 7px;border-radius:999px;margin-bottom:9px;
+}
+html[data-theme="dark"] .feature .f-tag{color:#F9A6B7}
+.feature p{margin-top:8px;color:var(--muted);font-size:13.5px}
+.feature ul{margin:10px 0 0;padding-left:16px;color:var(--muted);font-size:13px}
+.feature li{margin:5px 0}
+.feature li b{color:var(--text);font-weight:600}
+
+/* ---------- Customize ---------- */
+.customize{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:stretch}
+.controls{display:flex;flex-direction:column;gap:20px;padding:24px}
+.control-group .cg-label{font-size:12px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin-bottom:9px;display:block}
+.radio-row{display:flex;flex-wrap:wrap;gap:8px}
+.radio-pill{
+  display:inline-flex;align-items:center;gap:8px;padding:9px 13px;border-radius:11px;
+  border:1px solid var(--line);background:var(--surface-2);font-size:13px;font-weight:500;color:var(--muted);
+  transition:.18s;
+}
+.radio-pill:hover{border-color:var(--line-strong);color:var(--text)}
+.radio-pill[aria-checked="true"]{background:var(--surface);border-color:rgba(237,110,137,.55);color:var(--text);box-shadow:0 0 0 3px var(--accent-soft)}
+.radio-pill .rp-dot{width:8px;height:8px;border-radius:50%;background:var(--line-strong)}
+.radio-pill[aria-checked="true"] .rp-dot{background:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.switch-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-bottom:1px solid var(--line)}
+.switch-row:last-child{border-bottom:0;padding-bottom:0}
+.switch-copy strong{display:block;font-size:14px;font-weight:600}
+.switch-copy span{font-size:12.5px;color:var(--muted)}
+.switch{
+  position:relative;width:44px;height:26px;border-radius:999px;background:var(--line-strong);
+  border:1px solid transparent;flex:none;transition:background .2s;
+}
+.switch::after{
+  content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;
+  background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.28);transition:transform .2s;
+}
+.switch[aria-checked="true"]{background:var(--accent)}
+.switch[aria-checked="true"]::after{transform:translateX(18px)}
+
+.preview-pane{padding:24px;display:flex;flex-direction:column;gap:14px;background:linear-gradient(180deg,var(--surface-2),var(--surface))}
+.trackpad-preview{
+  position:relative;flex:1;min-height:290px;border-radius:18px;
+  background:linear-gradient(165deg,#3A3A3E,#1E1E21 60%,#141416);
+  border:1px solid rgba(255,255,255,.12);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14), inset 0 -20px 40px rgba(0,0,0,.35);
+  overflow:hidden;
+}
+.tp{position:absolute;inset:0;font-size:10px;color:rgba(255,255,255,.86)}
+.tp-band{
+  position:absolute;left:0;right:0;display:flex;align-items:center;justify-content:center;
+  font-weight:600;letter-spacing:.03em;text-transform:uppercase;font-size:9px;
+  color:rgba(255,255,255,.9);
+  background:linear-gradient(180deg,rgba(237,110,137,.30),rgba(237,110,137,.10));
+  border:1px dashed rgba(237,110,137,.55);
+  transition:top .3s ease,height .3s ease,bottom .3s ease;
+}
+.tp-band.top{top:6%;left:6%;right:6%;height:14%;border-radius:12px}
+.tp-band.bottom{bottom:6%;left:6%;right:6%;height:14%;border-radius:12px}
+.tp-band .bp{font-size:8px;opacity:.7;margin-left:6px;text-transform:none;letter-spacing:0}
+.trackpad-preview.swapped .tp-band.top{top:auto;bottom:6%;background:linear-gradient(180deg,rgba(237,110,137,.14),rgba(237,110,137,.30))}
+.trackpad-preview.swapped .tp-band.bottom{top:6%;bottom:auto;background:linear-gradient(180deg,rgba(237,110,137,.14),rgba(237,110,137,.30))}
+.tp-side{
+  position:absolute;top:26%;bottom:26%;width:9%;border-radius:10px;
+  background:linear-gradient(90deg,rgba(237,110,137,.26),rgba(237,110,137,.08));
+  border:1px dashed rgba(237,110,137,.5);
+  display:flex;align-items:center;justify-content:center;
+  writing-mode:vertical-rl;text-orientation:mixed;font-size:8.5px;letter-spacing:.06em;text-transform:uppercase;
+}
+.tp-side.left{left:6%}
+.tp-side.right{right:6%}
+.tp-corner{
+  position:absolute;width:16%;aspect-ratio:1;border-radius:50%;
+  border:1.5px dashed rgba(255,143,160,.65);
+  background:radial-gradient(circle,rgba(237,110,137,.22),transparent 70%);
+  display:none;place-items:center;font-size:7.5px;text-align:center;line-height:1.2;
+  color:rgba(255,220,228,.9);
+}
+.tp-corner.tl{top:2%;left:2%}
+.tp-corner.tr{top:2%;right:2%}
+.tp-corner.bl{bottom:2%;left:2%}
+.tp-corner.br{bottom:2%;right:2%}
+.trackpad-preview.pockets .tp-corner{display:grid}
+.trackpad-preview.pockets .tp-band{left:19%;right:19%}
+.tp-corner{z-index:3}
+.tp-band{z-index:1}
+.trackpad-preview.swapped .tp-corner.tl,.trackpad-preview.swapped .tp-corner.tr{top:auto;bottom:2%}
+.trackpad-preview.swapped .tp-corner.bl,.trackpad-preview.swapped .tp-corner.br{bottom:auto;top:2%}
+.tp-hint{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  text-align:center;color:rgba(255,255,255,.55);font-size:11px;max-width:70%;
+}
+.tp-hint b{display:block;color:#fff;font-size:13px;margin-bottom:4px}
+.tp-theme{position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;background:linear-gradient(160deg,#2A2A2E,#101012);transition:opacity .3s}
+.trackpad-preview.mono .tp-theme{opacity:1}
+.trackpad-preview.mono .tp-band,.trackpad-preview.mono .tp-side{background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.05));border-color:rgba(255,255,255,.35)}
+.trackpad-preview.mono .tp-band .bp{color:rgba(255,255,255,.8)}
+.trackpad-preview.mono .tp-hint b{color:#fff}
+.preview-caption{font-size:12px;color:var(--muted);text-align:center}
+.preview-caption b{color:var(--text)}
+
+/* ---------- Privacy ---------- */
+.privacy-card{padding:clamp(22px,4vw,38px);display:grid;grid-template-columns:1fr 1fr;gap:26px 34px}
+.privacy-item{display:flex;gap:14px}
+.privacy-item .pi-icon{
+  width:36px;height:36px;border-radius:11px;flex:none;display:grid;place-items:center;
+  background:var(--accent-soft);color:var(--accent-deep);border:1px solid rgba(237,110,137,.24);
+}
+html[data-theme="dark"] .privacy-item .pi-icon{color:#F9A6B7}
+.privacy-item .pi-icon svg{width:18px;height:18px}
+.privacy-item h3{font-size:14.5px;margin-bottom:5px}
+.privacy-item p{font-size:13px;color:var(--muted);line-height:1.6}
+.privacy-item code{
+  font-family:var(--mono);font-size:11.5px;background:var(--surface-2);
+  border:1px solid var(--line);border-radius:5px;padding:1px 5px;word-break:break-all;
+}
+.privacy-strip{
+  grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+  padding-top:20px;border-top:1px solid var(--line);
+}
+.chip{
+  display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;
+  padding:5px 11px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);color:var(--muted);
+}
+.chip.ok{color:var(--accent-deep);border-color:rgba(237,110,137,.3);background:var(--accent-soft)}
+html[data-theme="dark"] .chip.ok{color:#F9A6B7}
+.chip svg{width:13px;height:13px}
+
+/* ---------- Download ---------- */
+.download-card{
+  padding:clamp(24px,4.4vw,44px);display:grid;grid-template-columns:1.15fr .85fr;gap:32px;
+  background:
+    radial-gradient(90% 120% at 100% 0%, var(--accent-soft), transparent 60%),
+    var(--surface);
+  border-radius:var(--radius);border:1px solid var(--line);box-shadow:var(--shadow);
+}
+.dl-version{
+  display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:var(--muted);
+  background:var(--surface-2);border:1px solid var(--line);padding:5px 11px;border-radius:999px;
+}
+.dl-version .dot{width:7px;height:7px;border-radius:50%;background:#34C759;box-shadow:0 0 0 3px rgba(52,199,89,.16)}
+.download-card h2{font-size:clamp(24px,3.2vw,34px);margin-top:14px}
+.download-card p.dl-lede{margin-top:12px;color:var(--muted);font-size:14.5px;max-width:46ch}
+.dl-buttons{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+.dl-fine{margin-top:14px;font-size:12px;color:var(--muted)}
+.dl-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}
+.dl-steps li{display:flex;gap:11px;font-size:13px;color:var(--muted);line-height:1.5}
+.dl-steps .n{
+  width:22px;height:22px;border-radius:50%;flex:none;display:grid;place-items:center;
+  background:var(--accent-soft);color:var(--accent-deep);font-size:11px;font-weight:700;
+  border:1px solid rgba(237,110,137,.3);
+}
+html[data-theme="dark"] .dl-steps .n{color:#F9A6B7}
+.dl-steps b{color:var(--text);font-weight:600}
+.dl-steps code{font-family:var(--mono);font-size:11.5px;background:var(--surface-2);border:1px solid var(--line);border-radius:5px;padding:1px 5px}
+
+/* ---------- Footer ---------- */
+footer{border-top:1px solid var(--line);padding:34px 0 46px;margin-top:26px}
+.foot-top{display:flex;justify-content:space-between;gap:22px;flex-wrap:wrap;align-items:flex-start}
+.foot-brand p{color:var(--muted);font-size:13px;margin-top:9px;max-width:34ch}
+.foot-links{display:flex;gap:26px;flex-wrap:wrap}
+.foot-col h4{font-size:11px;text-transform:uppercase;letter-spacing:.11em;color:var(--muted);margin-bottom:9px}
+.foot-col a,.foot-col button{display:block;font-size:13px;color:var(--text);padding:3px 0;opacity:.85;text-align:left}
+.foot-col a:hover,.foot-col button:hover{opacity:1;color:var(--accent-deep)}
+.foot-bottom{margin-top:26px;padding-top:18px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+
+/* ---------- Tip modal ---------- */
+.modal-backdrop{
+  position:fixed;inset:0;z-index:120;display:grid;place-items:center;padding:20px;
+  background:rgba(29,29,31,.42);
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  opacity:0;pointer-events:none;transition:opacity .22s ease;
+}
+.modal-backdrop.open{opacity:1;pointer-events:auto}
+.modal{
+  width:min(440px,100%);padding:30px 28px 26px;border-radius:26px;text-align:center;
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(237,110,137,.18), transparent 62%),
+    var(--surface);
+  border:1px solid rgba(237,110,137,.22);
+  box-shadow:0 40px 100px rgba(29,29,31,.32);
+  transform:translateY(12px) scale(.98);transition:transform .24s ease;
+  position:relative;
+}
+.modal-backdrop.open .modal{transform:none}
+.modal .modal-mark{
+  width:52px;height:52px;margin:0 auto 16px;border-radius:16px;display:grid;place-items:center;
+  background:linear-gradient(160deg,#F58EA5,var(--accent));color:#fff;
+  box-shadow:0 14px 30px rgba(237,110,137,.42), inset 0 1px 0 rgba(255,255,255,.45);
+}
+.modal .modal-mark svg{width:24px;height:24px}
+.modal h3{font-size:21px;letter-spacing:-.02em}
+.modal p{margin-top:10px;color:var(--muted);font-size:14px;line-height:1.6}
+.modal .modal-close{
+  position:absolute;top:14px;right:14px;width:30px;height:30px;border-radius:50%;
+  display:grid;place-items:center;background:var(--surface-2);border:1px solid var(--line);color:var(--muted);
+}
+.modal .modal-close:hover{color:var(--text)}
+.modal .btn{margin-top:20px;width:100%}
+body.modal-open{overflow:hidden}
+
+/* ---------- Overlay plumbing ---------- */
+[hidden]{display:none !important}
+.screen-overlay{gap:9px}
+.edge-slot{display:none}
+.edge-slot.ready{display:block;position:absolute;inset:0;z-index:10;border-radius:inherit;overflow:hidden;background:#000}
+.edge-slot.ready video{display:block;width:100%;height:100%;object-fit:cover}
+.screen.has-video .screen-overlay{display:none}
+.cancel-zone{
+  position:absolute;top:0;width:5%;height:7%;z-index:8;cursor:pointer;
+  background:radial-gradient(circle at 50% 40%, rgba(255,95,87,.42), transparent 72%);
+  opacity:0;transition:opacity .2s;border:0;padding:0;
+}
+.cancel-zone:hover,.cancel-zone:focus-visible{opacity:1}
+.cancel-zone.cz-l{left:0;border-radius:0 0 10px 0}
+.cancel-zone.cz-r{right:0;border-radius:0 0 0 10px}
+.browser-chip{cursor:pointer;transition:background .18s,color .18s,border-color .18s}
+.browser-chip:hover{background:rgba(255,255,255,.14)}
+
+/* ---------- Responsive ---------- */
+@media (max-width:1024px){
+  .grid.cols-4{grid-template-columns:repeat(2,1fr)}
+  .grid.cols-3{grid-template-columns:repeat(2,1fr)}
+  .customize{grid-template-columns:1fr}
+  .privacy-card{grid-template-columns:1fr}
+  .download-card{grid-template-columns:1fr}
+}
+@media (max-width:820px){
+  .nav .wrap{gap:14px}
+  .nav-links{display:none}
+  .nav-dl{display:inline-flex}
+  .hero{padding:48px 0 26px}
+  section{padding:42px 0}
+  .grid.cols-3,.grid.cols-2{grid-template-columns:1fr}
+  .stage-shell{padding:10px;border-radius:24px}
+  .stage-caption{margin-top:8px;justify-content:center;text-align:center}
+  .edge-tabs{order:-1}
+  .display-frame{padding:8px 8px 10px;border-radius:22px}
+  .screen{border-radius:13px}
+  .notch-pill{height:38px;border-radius:19px;padding:0 12px;gap:10px}
+  .notch-pill .pill-hint{display:none}
+  .meter-label{display:none}
+  .meter-segs button{width:3px;height:10px}
+  .clip-card{width:150px;min-height:56px}
+  .clip-card.deleted{width:110px}
+  .app-strip{gap:9px;padding:8px 12px}
+  .app-strip .app-icon{width:28px;height:28px}
+  .windows-panel{min-width:0;width:94%}
+  .modal{padding:26px 20px 22px}
+  .foot-top{gap:26px}
+}
+@media (max-width:640px){
+  .screen{aspect-ratio:4/3}
+  .desk-dock{display:none}
+  .desk-window{display:none}
+  .menubar{font-size:.8em}
+  .screen-overlay{padding-top:6.5%;gap:6px}
+  .notch-pill{height:32px;border-radius:16px;padding:0 8px;gap:7px}
+  .meter-segs button{width:2.5px;height:8px;border-radius:1px}
+  .meter-icon{width:11px;height:11px;gap:0}
+  .meter{gap:4px}
+  .train-wrap{padding:0;max-width:100%}
+  .clip-card{width:118px;min-height:50px;padding:6px 7px;border-radius:11px;gap:2px}
+  .clip-card.deleted{width:96px}
+  .clip-card .clip-text{font-size:8.5px;-webkit-line-clamp:2}
+  .clip-card .clip-kicker{font-size:6.5px}
+  .clip-card .clip-thumb{height:18px}
+  .clip-card .clip-domain{font-size:7px}
+  .overlay-title{font-size:8.5px;gap:5px}
+  .overlay-title .mono{display:none}
+  .train-track{gap:5px;padding:6px 2px}
+  .train-divider span{font-size:6px}
+  .seg-toggle button{font-size:7px;padding:2px 5px}
+  .actions-menu{min-width:150px}
+  .actions-menu button{font-size:9px;padding:5px 6px}
+  .holdup-bar{font-size:8px;padding:3px 4px 3px 8px}
+  .holdup-bar button{font-size:7.5px;padding:4px 7px}
+  .app-strip{gap:8px;padding:6px 9px}
+  .app-strip .app-icon{width:22px;height:22px;border-radius:6px}
+  .app-strip button{font-size:6.5px}
+  .windows-panel{padding:5px}
+  .windows-panel button{font-size:8px;padding:4px 5px}
+  .windows-panel .panel-label{font-size:6px}
+  .browser-chip{font-size:6.5px;padding:1px 4px}
+  .display-notch{min-width:56px}
+}
+@media (max-width:560px){
+  .nav-tip{display:none}
+}
+@media (max-width:520px){
+  .wrap{width:94vw}
+  .hero-meta{gap:10px}
+  .hero-meta span{font-size:11.5px}
+  .grid.cols-4{grid-template-columns:1fr}
+  .feature{padding:18px}
+  .controls,.preview-pane{padding:18px}
+  .trackpad-preview{min-height:230px}
+  .tp-band{font-size:7.5px}
+  .tp-band .bp{display:none}
+  .tp-corner{width:20%}
+  .desk-window{width:62%;left:5%}
+  .menubar{gap:.5em;padding:0 .6em;font-size:.85em}
+  .menubar .mb-left span.hide-xs{display:none}
+  .desk-dock{gap:.35em;padding:.4em .5em}
+  .desk-dock .dock-app{width:2.2em;height:2.2em}
+  .screen-overlay{padding-top:6%}
+  .train-track{gap:6px}
+  .clip-card{width:132px}
+  .clip-card .clip-text{font-size:9.5px}
+  .notch-pill{gap:7px;padding:0 9px;height:34px;border-radius:17px}
+  .notch-pill .meter-icon{width:12px;height:12px}
+  .seg-toggle button{font-size:8px;padding:4px 6px}
+  .overlay-title{font-size:9.5px}
+  .foot-links{gap:18px}
+  .download-card{padding:20px}
+  .screen{font-size:clamp(7px,1.3cqw,11px)}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001ms !important;transition-duration:.001ms !important}
+  html{scroll-behavior:auto}
+}
+</style>
+</head>
+<body>
+<!--NAV-->
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="Tackpad home"><span class="brand-mark">T</span>Tackpad</a>
+    <nav class="nav-links" aria-label="Main">
+      <a href="#edges">Edges</a>
+      <a href="#display">Live demo</a>
+      <a href="#clipboard">Clipboard</a>
+      <a href="#customize">Customize</a>
+      <a href="#privacy">Privacy</a>
+      <a href="#download">Download</a>
+    </nav>
+    <div class="nav-actions">
+      <a class="btn btn-primary small nav-dl" href="#download">Download</a>
+      <button class="btn btn-blush small nav-tip" data-tip-open>Tip jar</button>
+      <button class="icon-btn" id="themeToggle" type="button" aria-label="Switch to dark theme" aria-pressed="false">
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"/></svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5 8.6 8.6 0 1 0 20.5 14.2Z"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+<!--HERO-->
+<section class="hero">
+  <div class="wrap">
+    <span class="eyebrow"><span class="dot"></span>Version 1.3.0 · free &amp; open source</span>
+    <h1>The edges of your <em>trackpad</em>, finally useful.</h1>
+    <p class="lede">Tackpad turns the quiet border of your MacBook trackpad into smooth, haptic controls for sound, display brightness, keyboard backlight, clipboard history and app switching. No accounts. No cloud. No noise.</p>
+    <div class="hero-cta">
+      <a class="btn btn-primary" href="#download" data-dl-link>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11M7.5 10l4.5 4.5 4.5-4.5M4.5 20h15"/></svg>
+        Download for macOS
+      </a>
+      <a class="btn btn-ghost" href="#display">Try the live demo</a>
+    </div>
+    <div class="hero-meta">
+      <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>macOS 14+</span>
+      <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>Apple Silicon &amp; Intel</span>
+      <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>100% local</span>
+      <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>MIT licensed</span>
+    </div>
+  </div>
+</section>
+
+<!--MACBOOK STAGE-->
+<section id="edges" aria-labelledby="edgesTitle">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="kicker">Edge zones</span>
+      <h2 id="edgesTitle">Four edges. Zero new habits.</h2>
+      <p>Every control lives where your fingertips already rest. Pick an edge to see where it sits on the deck.</p>
+    </div>
+    <div class="stage-shell">
+      <div class="mac-stage" id="macStage" data-edge="top">
+        <img class="mac-photo" src="assets/macbook-top.png" width="1582" height="994" alt="Top view of a MacBook keyboard and trackpad" fetchpriority="high" decoding="async">
+        <svg class="mac-overlay" viewBox="0 0 1582 994" role="img" aria-label="MacBook keyboard with glowing Q to M key legends and trackpad edge zones">
+          <defs>
+            <linearGradient id="edgeGlow" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#ED6E89" stop-opacity=".2"/>
+              <stop offset=".5" stop-color="#FFA2B6"/>
+              <stop offset="1" stop-color="#ED6E89" stop-opacity=".25"/>
+            </linearGradient>
+            <filter id="glowSoft" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="7" result="b"/>
+              <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+            <radialGradient id="padHalo" cx="50%" cy="50%" r="60%">
+              <stop offset="0" stop-color="#ED6E89" stop-opacity="0"/>
+              <stop offset=".72" stop-color="#ED6E89" stop-opacity=".06"/>
+              <stop offset="1" stop-color="#ED6E89" stop-opacity=".22"/>
+            </radialGradient>
+          </defs>
+          <rect class="pad-halo" x="546" y="640" width="506" height="270" rx="20" fill="url(#padHalo)"/>
+          <rect x="556" y="650" width="486" height="250" rx="16" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="1.5"/>
+          <g id="edgeGlowGroup" fill="none" stroke="url(#edgeGlow)" stroke-width="4" stroke-linecap="round">
+            <path class="edge-band edge-left" d="M578 846 L578 702"/>
+            <path class="edge-band edge-right" d="M1020 702 L1020 846"/>
+            <path class="edge-band edge-top" d="M616 668 L982 668"/>
+            <path class="edge-band edge-bottom" d="M982 882 L616 882"/>
+          </g>
+          <g id="keyLegends" class="keys" aria-hidden="true">
+            <text class="key-legend" x="420" y="364">Q</text><text class="key-legend" x="491" y="364">W</text><text class="key-legend" x="561" y="364">E</text><text class="key-legend" x="632" y="364">R</text><text class="key-legend" x="703" y="364">T</text><text class="key-legend" x="773" y="364">Y</text><text class="key-legend" x="844" y="364">U</text><text class="key-legend" x="914" y="364">I</text><text class="key-legend" x="985" y="364">O</text><text class="key-legend" x="1055" y="364">P</text>
+            <text class="key-legend" x="440" y="430">A</text><text class="key-legend" x="511" y="430">S</text><text class="key-legend" x="581" y="430">D</text><text class="key-legend" x="652" y="430">F</text><text class="key-legend" x="723" y="430">G</text><text class="key-legend" x="793" y="430">H</text><text class="key-legend" x="864" y="430">J</text><text class="key-legend" x="934" y="430">K</text><text class="key-legend" x="1005" y="430">L</text>
+            <text class="key-legend" x="475" y="496">Z</text><text class="key-legend" x="546" y="496">X</text><text class="key-legend" x="616" y="496">C</text><text class="key-legend" x="687" y="496">V</text><text class="key-legend" x="757" y="496">B</text><text class="key-legend" x="828" y="496">N</text><text class="key-legend" x="899" y="496">M</text>
+          </g>
+          <rect class="hit-rect" x="346" y="386" width="301" height="180" fill="transparent" role="button" tabindex="0" aria-label="Toggle the keyboard backlight and its Q to M glow"/>
+        </svg>
+      </div>
+      <div class="stage-caption">
+        <p class="caption-text" id="edgeCaption"><b>Top edge — Clipboard History.</b> Scrub through 30 unpinned clips plus unlimited pinned ones. Release to paste.</p>
+        <div class="edge-tabs" role="tablist" aria-label="Choose an edge zone">
+          <button class="edge-tab" role="tab" aria-selected="true" data-edge-tab="top">Top</button>
+          <button class="edge-tab" role="tab" aria-selected="false" data-edge-tab="right">Right</button>
+          <button class="edge-tab" role="tab" aria-selected="false" data-edge-tab="bottom">Bottom</button>
+          <button class="edge-tab" role="tab" aria-selected="false" data-edge-tab="left">Left</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!--DISPLAY DEMO-->
+<section id="display" aria-labelledby="displayTitle">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="kicker">Live interface</span>
+      <h2 id="displayTitle">This is the real Tackpad UI.</h2>
+      <p>Move the meters, open the Actions menu, pick a clip, or switch apps. Everything below is interactive and matches the SwiftUI overlays in version 1.3.0.</p>
+    </div>
+
+    <div class="display-shell">
+      <div class="display-frame">
+        <div class="screen" id="macScreen" aria-label="Simulated MacBook Pro display with Tackpad overlays">
+          <div class="desktop" aria-hidden="true">
+            <span class="desktop-shape s1"></span>
+            <span class="desktop-shape s2"></span>
+            <div class="desk-window">
+              <div class="win-bar"><span class="tl r"></span><span class="tl y"></span><span class="tl g"></span><span class="win-title">Tackpad — Release notes</span></div>
+              <div class="win-body">
+                <div class="win-side"><span></span><span></span><span></span><span></span><span></span></div>
+                <div class="win-main">
+                  <span class="h"></span>
+                  <span class="p"></span><span class="p short"></span><span class="p"></span>
+                  <div class="pill-row"><b></b><b></b><b></b></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="menubar" aria-hidden="true">
+            <div class="mb-left">
+              <svg class="apple" viewBox="0 0 24 24" fill="currentColor"><path d="M16.2 12.6c0-2.1 1.7-3.1 1.8-3.2-1-1.4-2.5-1.6-3-1.7-1.3-.1-2.5.7-3.1.7-.6 0-1.6-.7-2.7-.7-1.4 0-2.7.8-3.4 2-1.5 2.5-.4 6.2 1 8.2.7 1 1.5 2.1 2.6 2 1-.1 1.4-.6 2.7-.6s1.6.6 2.7.6c1.1 0 1.8-1 2.5-2 .8-1.1 1.1-2.2 1.1-2.3 0 0-2.2-.9-2.2-3Zm-2.1-6c.6-.7 1-1.7.9-2.6-.9 0-1.9.6-2.5 1.3-.6.6-1 1.6-.9 2.5 1 .1 1.9-.5 2.5-1.2Z"/></svg>
+              <span>Finder</span><span class="hide-xs">File</span><span class="hide-xs">Edit</span><span class="hide-xs">View</span><span class="hide-xs">Window</span><span class="hide-xs">Help</span>
+            </div>
+            <div class="mb-right">
+              <span class="tackpad-menu"><i>T</i>Tackpad</span>
+              <svg viewBox="0 0 24 24" role="img" aria-label="Wi-Fi" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><title>Wi-Fi</title><path d="M3.5 9.5a13 13 0 0 1 17 0M6.8 13a8.4 8.4 0 0 1 10.4 0M10.2 16.5a3.8 3.8 0 0 1 3.6 0"/><circle cx="12" cy="19.4" r="1" fill="currentColor" stroke="none"/></svg>
+              <span>Mon 11:14</span>
+            </div>
+          </div>
+
+          <div class="display-notch" aria-hidden="true"><span class="lens"></span></div>
+
+          <div class="desk-dock" aria-hidden="true">
+            <span class="dock-app da-finder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.2"/><path d="M12 5.6v12.8" stroke-width="1.2"/></svg><span class="dock-dot"></span></span>
+            <span class="dock-app da-safari"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><path d="M15.2 8.8l-2 4.4-4.4 2 2-4.4 4.4-2Z"/></svg></span>
+            <span class="dock-app da-xcode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M7 17 17 7M9 7h8v8"/></svg></span>
+            <span class="dock-app da-messages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6.5h16v9H9l-5 4v-13Z"/></svg></span>
+            <span class="dock-app da-terminal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 8l3.5 3L5 14M11.5 16.5H19"/></svg></span>
+            <span class="dock-app da-tackpad"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="4" y="6" width="16" height="12" rx="2.5"/><path d="M7.5 10h9M7.5 13.5h5"/></svg><span class="dock-dot"></span></span>
+          </div>
+
+          <!-- Video slot: top edge (activates only when the .mp4 file exists) -->
+          <div class="edge-slot" data-edge-slot="top">
+            <video class="edge-video" muted loop playsinline preload="none" data-src="assets/tackpad-top.mp4" aria-hidden="true"></video>
+          </div>
+          <div class="edge-slot" data-edge-slot="right">
+            <video class="edge-video" muted loop playsinline preload="none" data-src="assets/tackpad-right.mp4" aria-hidden="true"></video>
+          </div>
+          <div class="edge-slot" data-edge-slot="bottom">
+            <video class="edge-video" muted loop playsinline preload="none" data-src="assets/tackpad-bottom.mp4" aria-hidden="true"></video>
+          </div>
+          <div class="edge-slot" data-edge-slot="left">
+            <video class="edge-video" muted loop playsinline preload="none" data-src="assets/tackpad-left.mp4" aria-hidden="true"></video>
+          </div>
+
+          <button class="cancel-zone cz-l" type="button" data-cancel-zone aria-label="5% cancel pocket, top left"></button>
+          <button class="cancel-zone cz-r" type="button" data-cancel-zone aria-label="5% cancel pocket, top right"></button>
+
+          <div class="screen-overlay" id="screenOverlay">
+            <!-- Liquid Glass notch pill -->
+            <div class="notch-pill" id="notchPill" role="group" aria-label="Tackpad menu bar meters">
+              <div class="meter" data-meter="sound" data-value="11">
+                <svg class="meter-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M4 9.5h3.2L12 5.6v12.8L7.2 14.5H4z"/><path d="M15.6 8.6a4.8 4.8 0 0 1 0 6.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M18.2 6.2a8.2 8.2 0 0 1 0 11.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                <div class="meter-segs" role="slider" aria-label="Sound volume" aria-valuemin="0" aria-valuemax="16" aria-valuenow="11" tabindex="0"></div>
+                <span class="meter-label">Sound</span>
+              </div>
+              <div class="meter" data-meter="display" data-value="14">
+                <svg class="meter-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6"/></svg>
+                <div class="meter-segs" role="slider" aria-label="Display brightness" aria-valuemin="0" aria-valuemax="16" aria-valuenow="14" tabindex="0"></div>
+                <span class="meter-label">Display</span>
+              </div>
+              <div class="meter" data-meter="keyboard" data-value="8">
+                <svg class="meter-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="2.8" y="7" width="18.4" height="10" rx="2.2"/><path d="M6.4 10.4h.01M9.6 10.4h.01M12.8 10.4h.01M16 10.4h.01M7.6 13.8h8.8"/></svg>
+                <div class="meter-segs" role="slider" aria-label="Keyboard backlight" aria-valuemin="0" aria-valuemax="16" aria-valuenow="8" tabindex="0"></div>
+                <span class="meter-label">Keyboard</span>
+              </div>
+              <span class="pill-hint">Edge HUD · 44 pt</span>
+            </div>
+
+            <!-- Clipboard history train -->
+            <div class="train-wrap" id="panelClipboard">
+              <div class="overlay-head">
+                <span class="overlay-title"><span class="live-dot"></span>Clipboard History <span class="mono" style="opacity:.45">30 unpinned · ∞ pinned</span></span>
+                <div class="seg-toggle" role="tablist" aria-label="Top edge mode">
+                  <button role="tab" aria-selected="true" data-top-mode="clipboard">Clipboard</button>
+                  <button role="tab" aria-selected="false" data-top-mode="switcher">Apps</button>
+                </div>
+              </div>
+
+              <div class="train-track" id="trainTrack" role="listbox" aria-label="Clipboard history">
+                <div class="train-divider" aria-hidden="true"><span>Return</span></div>
+                <button class="clip-card deleted" type="button" role="option" aria-selected="false">
+                  <span class="clip-kicker">Trash · -1…-5</span>
+                  <span class="clip-text">Deleted -1 · release to restore</span>
+                </button>
+                <div class="train-divider" aria-hidden="true"><span>Latest</span></div>
+                <button class="clip-card" type="button" role="option" aria-current="true" aria-selected="true" data-clip="1">
+                  <span class="check" aria-hidden="true"></span>
+                  <span class="clip-kicker">Latest · Text</span>
+                  <span class="clip-text">Onboarding copy for v1.3.0 — Hold Up mode ships with the clipboard bar.</span>
+                </button>
+                <button class="clip-card" type="button" role="option" aria-current="false" aria-selected="false" data-clip="2">
+                  <span class="check" aria-hidden="true"></span>
+                  <span class="clip-kicker">#2 · Link</span>
+                  <span class="clip-text">github.com/Hanserq/Tackpad/releases/tag/v1.3.0</span>
+                  <span class="clip-domain"><svg viewBox="0 0 24 24" width="9" height="9" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 14 20 4M15 4h5v5M18 14v5H5V6h5"/></svg>github.com</span>
+                </button>
+                <button class="clip-card" type="button" role="option" aria-current="false" aria-selected="false" data-clip="3">
+                  <span class="check" aria-hidden="true"></span>
+                  <span class="clip-kicker">#3 · Image</span>
+                  <span class="clip-thumb" aria-hidden="true"></span>
+                  <span class="clip-text">Screenshot · 2560 × 1600</span>
+                </button>
+                <button class="clip-card" type="button" role="option" aria-current="false" aria-selected="false" data-clip="4">
+                  <span class="check" aria-hidden="true"></span>
+                  <span class="clip-badge">4 files</span>
+                  <span class="clip-kicker">#4 · Files</span>
+                  <span class="clip-text">design-tokens · buttons · type · icons</span>
+                </button>
+              </div>
+
+              <div class="actions-menu" id="actionsMenu" role="menu" aria-label="Clip actions">
+                <button type="button" role="menuitem" data-action="paste">Paste <span class="key">⌘V</span></button>
+                <button type="button" role="menuitem" data-action="browser">Open in Browser <span class="key">↗</span></button>
+                <button type="button" role="menuitem" data-action="clean">Paste Clean URL</button>
+                <button type="button" role="menuitem" data-action="save">Save to Downloads <span class="key">↓</span></button>
+                <div class="sep"></div>
+                <button type="button" role="menuitem" data-action="holdup">Hold Up <span class="key">⌃</span></button>
+                <button type="button" role="menuitem" data-action="pin">Pin</button>
+                <button type="button" role="menuitem" class="danger" data-action="delete">Delete <span class="key">⌫</span></button>
+              </div>
+
+              <div class="holdup-bar" id="holdupBar">
+                <span class="count">2 selected</span>
+                <button type="button" data-holdup="copy">Copy (2)</button>
+                <button type="button" class="primary" data-holdup="paste">Paste (2)</button>
+                <button type="button" class="ghost" data-holdup="done">Done</button>
+              </div>
+
+              <button type="button" class="cancel-pill" id="cancelPill">Release to cancel</button>
+            </div>
+
+            <!-- App, window and browser tab switcher -->
+            <div class="switcher" id="panelSwitcher" hidden>
+              <div class="overlay-head">
+                <span class="overlay-title"><span class="live-dot"></span>App Switcher</span>
+                <div class="seg-toggle" role="tablist" aria-label="Top edge mode">
+                  <button role="tab" aria-selected="false" data-top-mode="clipboard">Clipboard</button>
+                  <button role="tab" aria-selected="true" data-top-mode="switcher">Apps</button>
+                </div>
+              </div>
+              <div class="app-strip" id="appStrip" role="tablist" aria-label="Running apps">
+                <button type="button" role="tab" aria-selected="false" data-app="finder" data-windows="4">
+                  <span class="app-icon da-finder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.2"/><path d="M12 5.6v12.8" stroke-width="1.2"/></svg></span>
+                  <span>Finder</span>
+                </button>
+                <button type="button" role="tab" aria-selected="true" data-app="safari" data-windows="3" class="active">
+                  <span class="app-icon da-safari"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><path d="M15.2 8.8l-2 4.4-4.4 2 2-4.4 4.4-2Z"/></svg></span>
+                  <span class="badge">↓ 3</span>
+                  <span>Safari</span>
+                </button>
+                <button type="button" role="tab" aria-selected="false" data-app="xcode" data-windows="2">
+                  <span class="app-icon da-xcode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M7 17 17 7M9 7h8v8"/></svg></span>
+                  <span>Xcode</span>
+                </button>
+                <button type="button" role="tab" aria-selected="false" data-app="messages" data-windows="2">
+                  <span class="app-icon da-messages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6.5h16v9H9l-5 4v-13Z"/></svg></span>
+                  <span>Messages</span>
+                </button>
+              </div>
+              <div class="windows-panel" id="windowsPanel" role="tabpanel" aria-label="Open windows and tabs">
+                <span class="panel-label" id="windowsLabel">Safari — 3 windows</span>
+                <div class="browser-row" aria-label="Browser tabs">
+                  <span class="browser-chip sel">Safari</span><span class="browser-chip">Chrome</span><span class="browser-chip">Brave</span><span class="browser-chip">Edge</span>
+                </div>
+                <button type="button"><span class="win-ico"></span>Release notes — Tackpad<span class="tag">Tab</span></button>
+                <button type="button"><span class="win-ico"></span>design-system.fig<span class="tag">Tab</span></button>
+                <button type="button"><span class="win-ico full"></span>Full Screen Space<span class="tag">Space</span></button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="preview-caption">Click the meters, cards and apps. <b>The top edge bar is a working prototype</b> of the SwiftUI overlay.</p>
+    </div>
+  </div>
+</section>
+<!--FEATURES-->
+<section id="features" aria-labelledby="featuresTitle">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="kicker">Every edge, explained</span>
+      <h2 id="featuresTitle">Four zones, one quiet overlay.</h2>
+      <p>Each edge maps to one job. Double-taps and modifiers stay out of your way until you want them.</p>
+    </div>
+
+    <div class="grid cols-2" style="margin-bottom:16px">
+      <article class="feature">
+        <span class="f-tag">Right edge</span>
+        <div class="f-icon"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 9.5h3.2L12 5.6v12.8L7.2 14.5H4z"/><path d="M15.6 8.6a4.8 4.8 0 0 1 0 6.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M18.2 6.2a8.2 8.2 0 0 1 0 11.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></div>
+        <h3>Sound volume</h3>
+        <p>Slide up or down for smooth, haptic volume. Double-tap the edge to <b>Mute</b> or <b>Play / Pause</b> — your choice in Settings.</p>
+        <ul><li>16-step meter, gentle tick on each step</li><li>Double-tap: <b>Mute</b> / <b>Play-Pause</b></li></ul>
+      </article>
+      <article class="feature">
+        <span class="f-tag">Left edge</span>
+        <div class="f-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6"/></svg></div>
+        <h3>Display brightness</h3>
+        <p>Dim the display by sliding. Double-tap for <b>Night Shift</b>, <b>Auto-Brightness</b>, or <b>Dim / restore</b>.</p>
+        <ul><li>Warm Night Shift preview in the meter</li><li>Double-tap action is configurable</li></ul>
+      </article>
+    </div>
+
+    <div class="grid cols-2">
+      <article class="feature">
+        <span class="f-tag">Top edge</span>
+        <div class="f-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="3.5" width="8" height="17" rx="2"/><path d="M12 7.5v9M9.6 14.4 12 16.8l2.4-2.4"/></svg></div>
+        <h3>Clipboard History</h3>
+        <p>30 unpinned clips plus unlimited pinned ones. Texts, links, screenshots and multi-file selections, with a full Actions menu and Hold Up multi-select.</p>
+        <ul><li>Trash <b>-1 … -5</b> to the left of the strip</li><li>Release to paste with <b>⌘V</b></li></ul>
+      </article>
+      <article class="feature">
+        <span class="f-tag">Top edge · other mode</span>
+        <div class="f-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/></svg></div>
+        <h3>App, Window &amp; Tab Switcher</h3>
+        <p>Scrub through running apps, then drop into the lower band to pick a window, a Full Screen Space, or an open browser tab.</p>
+        <ul><li>Window and tab count badge per app</li><li><b>Safari</b>, <b>Chrome</b>, <b>Brave</b>, <b>Edge</b> tab support</li></ul>
+      </article>
+    </div>
+
+    <div class="grid cols-3" style="margin-top:16px">
+      <article class="feature">
+        <span class="f-tag">Bottom edge</span>
+        <div class="f-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="2.8" y="7" width="18.4" height="10" rx="2.2"/><path d="M6.4 10.4h.01M9.6 10.4h.01M12.8 10.4h.01M16 10.4h.01M7.6 13.8h8.8"/></svg></div>
+        <h3>Keyboard backlight</h3>
+        <p>Slide left or right for backlight level. The <b>Q</b>–<b>M</b> key legends on the photo glow with the same value.</p>
+      </article>
+      <article class="feature">
+        <span class="f-tag">Hold Up</span>
+        <div class="f-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l4.5 4.5L20 6.5"/><path d="M4 5.5h7"/></svg></div>
+        <h3>Pick many clips at once</h3>
+        <p>Hold Up keeps the bar open above your app. Tap the checkboxes, then <b>Copy (N)</b>, <b>Paste (N)</b> or <b>Done</b>.</p>
+      </article>
+      <article class="feature">
+        <span class="f-tag">Cancel safely</span>
+        <div class="f-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></div>
+        <h3>No accidental pastes</h3>
+        <p>Tuck a finger into a <b>5%</b> corner pocket until “Release to cancel” shows, or tap a second finger anywhere on the trackpad.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!--CLIPBOARD DETAIL-->
+<section id="clipboard" aria-labelledby="clipTitle">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="kicker">Clipboard history</span>
+      <h2 id="clipTitle">A stack you can actually steer.</h2>
+      <p>Scrub the top edge like a film strip. The focused card gets a Blush gradient border, and releasing pastes it into your app.</p>
+    </div>
+    <div class="grid cols-3">
+      <article class="feature">
+        <h3>Actions menu</h3>
+        <p>Pull down from the bar to open it.</p>
+        <ul><li><b>Paste</b> · <b>Open in Browser</b></li><li><b>Paste Clean URL</b> · <b>Save to Downloads</b></li><li><b>Hold Up</b> · <b>Pin</b> · <b>Delete</b></li></ul>
+      </article>
+      <article class="feature">
+        <h3>Trash that forgives</h3>
+        <p>Deleted clips stay parked to the left of the strip as <b>-1…-5</b>. Push past zero to restore one.</p>
+        <ul><li>Deleted items fade behind a Return divider</li><li>Five slots, oldest drops off</li></ul>
+      </article>
+      <article class="feature">
+        <h3>Pinned clips never leave</h3>
+        <p>Pin the things you retype — addresses, snippets, invoice numbers. Unpinned history keeps the latest 30; pinned items have no limit.</p>
+        <ul><li>Survives restarts in a local JSON file</li><li>Password-manager items are ignored</li></ul>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!--CUSTOMIZE-->
+<section id="customize" aria-labelledby="customizeTitle">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="kicker">Customize</span>
+      <h2 id="customizeTitle">Make the edges yours.</h2>
+      <p>Try the controls. The preview on the right updates as you change them, just like Settings → Gestures in the app.</p>
+    </div>
+
+    <div class="customize card">
+      <div class="controls">
+        <div class="control-group">
+          <span class="cg-label">Top edge mode</span>
+          <div class="radio-row" role="radiogroup" aria-label="Top edge mode">
+            <button class="radio-pill" role="radio" aria-checked="true" data-top-edge-mode="clipboard"><span class="rp-dot"></span>Clipboard History</button>
+            <button class="radio-pill" role="radio" aria-checked="false" data-top-edge-mode="switcher"><span class="rp-dot"></span>App &amp; Tab Switcher</button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <span class="cg-label">App theme preview</span>
+          <div class="radio-row" role="radiogroup" aria-label="App theme">
+            <button class="radio-pill" role="radio" aria-checked="true" data-theme-preview="blush"><span class="rp-dot"></span>Pink Blush</button>
+            <button class="radio-pill" role="radio" aria-checked="false" data-theme-preview="mono"><span class="rp-dot"></span>Monochrome</button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <span class="cg-label">Gestures</span>
+          <div class="switch-row">
+            <div class="switch-copy"><strong>Swap top &amp; bottom</strong><span>Mirror the bands to 20% / 80%</span></div>
+            <button class="switch" id="swapToggle" type="button" role="switch" aria-checked="false" aria-label="Swap top and bottom edges"></button>
+          </div>
+          <div class="switch-row">
+            <div class="switch-copy"><strong>5% corner cancel pockets</strong><span>Hold a corner to cancel on release</span></div>
+            <button class="switch" id="cornerToggle" type="button" role="switch" aria-checked="true" aria-label="Corner cancel pockets"></button>
+          </div>
+          <div class="switch-row">
+            <div class="switch-copy"><strong>2-finger tap cancel</strong><span>Tap a second finger to abort</span></div>
+            <button class="switch" id="twoFingerToggle" type="button" role="switch" aria-checked="true" aria-label="Two-finger tap cancel"></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="preview-pane">
+        <div class="trackpad-preview" id="tpPreview" data-top-mode="clipboard">
+          <div class="tp-theme"></div>
+          <div class="tp">
+            <div class="tp-side left">Brightness</div>
+            <div class="tp-side right">Sound</div>
+            <div class="tp-band top" id="tpTopBand"><span id="tpTopLabel">Clipboard</span><span class="bp" id="tpTopPercent">20%</span></div>
+            <div class="tp-band bottom" id="tpBottomBand"><span>Keyboard</span><span class="bp">20%</span></div>
+            <span class="tp-corner tl">Cancel</span>
+            <span class="tp-corner tr">Cancel</span>
+            <span class="tp-corner bl">Cancel</span>
+            <span class="tp-corner br">Cancel</span>
+            <div class="tp-hint"><b id="tpHintTitle">Top edge: Clipboard</b><span id="tpHintBody">Scrub for 30 unpinned + pinned clips. Corner pockets cancel.</span></div>
+          </div>
+        </div>
+        <p class="preview-caption"><b>Pink Blush</b> is the default. Monochrome keeps the same layout with neutral glass.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!--PRIVACY-->
+<section id="privacy" aria-labelledby="privacyTitle">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="kicker">Privacy</span>
+      <h2 id="privacyTitle">Your clips stay on your Mac.</h2>
+      <p>No accounts, no analytics, no tracking. Here is exactly what Tackpad reads, stores and sends.</p>
+    </div>
+    <div class="privacy-card card">
+      <div class="privacy-item">
+        <span class="pi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5h6l2 2.5h8v8.5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/><path d="M4 7.5V6a2 2 0 0 1 2-2h4l2 2.5"/></svg></span>
+        <div><h3>Local-only clipboard storage</h3><p>History lives in <code>~/Library/Application Support/Tackpad/clipboard-history.json</code>. It never leaves your Mac, and transient or concealed password-manager items are ignored.</p></div>
+      </div>
+      <div class="privacy-item">
+        <span class="pi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 5 6.5v5c0 4.2 2.9 7.9 7 9 4.1-1.1 7-4.8 7-9v-5Z"/><path d="M9 12l2 2 4-4"/></svg></span>
+        <div><h3>Accessibility</h3><p>Used only to keep the cursor steady during edge slides and to send <code>⌘V</code> when you paste from Clipboard History. Nothing else is observed.</p></div>
+      </div>
+      <div class="privacy-item">
+        <span class="pi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M3.5 10h17M8 14.5h3"/></svg></span>
+        <div><h3>Optional folder &amp; automation prompts</h3><p>macOS may ask for <b>Desktop</b>, <b>Documents</b> or <b>Downloads</b> access and for <b>Automation</b>. Folder access lets you paste files from protected folders. Automation lets App Switcher list and focus browser tabs.</p></div>
+      </div>
+      <div class="privacy-item">
+        <span class="pi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 13.6-5.7L20 8.5"/><path d="M20 4v4.5h-4.5"/><path d="M20 12a8 8 0 0 1-13.6 5.7L4 15.5"/><path d="M4 20v-4.5h4.5"/></svg></span>
+        <div><h3>Optional 7-day update check</h3><p>By default Tackpad asks public GitHub Releases once every 7 days for a newer version number. Turn it off in <b>Settings → About</b>, and the app makes no network connection unless you click <b>Check for Updates</b>.</p></div>
+      </div>
+      <div class="privacy-strip">
+        <span class="chip ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>No analytics</span>
+        <span class="chip ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>No accounts</span>
+        <span class="chip ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>Open source</span>
+        <span class="chip ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>Offline by default</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!--DOWNLOAD-->
+<section id="download" aria-labelledby="downloadTitle">
+  <div class="wrap">
+    <div class="download-card">
+      <div>
+        <span class="dl-version"><span class="dot"></span><span id="releaseVersion">Version 1.3.0</span></span>
+        <h2 id="downloadTitle">Put Tackpad on your MacBook.</h2>
+        <p class="dl-lede">Free, open source, and about 4 MB. macOS 14 or newer on any Apple Silicon MacBook, MacBook Air 2018+, MacBook Pro 2015+, or a Magic Trackpad 2.</p>
+        <div class="dl-buttons">
+          <a class="btn btn-primary" id="dlArm" href="https://github.com/Hanserq/Tackpad/releases/download/v1.3.0/Tackpad-v1.3.0-arm64.dmg" rel="noopener">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11M7.5 10l4.5 4.5 4.5-4.5M4.5 20h15"/></svg>
+            Apple Silicon .dmg
+          </a>
+          <a class="btn btn-ghost" id="dlUniversal" href="https://github.com/Hanserq/Tackpad/releases/download/v1.3.0/Tackpad-v1.3.0-universal.dmg" rel="noopener">Universal .dmg</a>
+          <a class="btn btn-ghost" id="dlReleases" href="https://github.com/Hanserq/Tackpad/releases" rel="noopener">All releases</a>
+        </div>
+        <p class="dl-fine">Apple Silicon: <span class="mono">Tackpad-v1.3.0-arm64.dmg</span> · Universal: <span class="mono">Tackpad-v1.3.0-universal.dmg</span></p>
+      </div>
+      <div>
+        <ol class="dl-steps">
+          <li><span class="n">1</span><span>Open the <b>.dmg</b> and drag <b>Tackpad.app</b> into your <b>Applications</b> folder.</span></li>
+          <li><span class="n">2</span><span>Launch <b>Tackpad</b> once. macOS shows an unidentified developer notice because the app has no paid Apple Developer certificate.</span></li>
+          <li><span class="n">3</span><span>Go to <b>System Settings → Privacy &amp; Security</b>, scroll down, and click <b>Open Anyway</b>. The app opens normally from then on.</span></li>
+          <li><span class="n">4</span><span>In <b>Settings → General → Permissions</b>, enable <b>Accessibility</b> so cursor locking and auto-paste work.</span></li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot-top">
+      <div class="foot-brand">
+        <a class="brand" href="#top"><span class="brand-mark">T</span>Tackpad</a>
+        <p>A quiet menu bar utility for the edges of your MacBook trackpad. Made by Hanser.</p>
+      </div>
+      <div class="foot-links">
+        <div class="foot-col">
+          <h4>Product</h4>
+          <a href="#edges">Edge zones</a>
+          <a href="#display">Live interface</a>
+          <a href="#customize">Customize</a>
+          <a href="#download">Download</a>
+        </div>
+        <div class="foot-col">
+          <h4>Project</h4>
+          <a href="https://github.com/Hanserq/Tackpad" rel="noopener">Source code</a>
+          <a href="https://github.com/Hanserq/Tackpad/releases" rel="noopener">Releases</a>
+          <a href="https://github.com/Hanserq/Tackpad/issues" rel="noopener">Report a bug</a>
+          <a href="https://github.com/Hanserq/Tackpad/blob/main/LICENSE" rel="noopener">MIT license</a>
+        </div>
+        <div class="foot-col">
+          <h4>Support</h4>
+          <button type="button" data-tip-open>Tip jar</button>
+          <a href="#privacy">Privacy</a>
+        </div>
+      </div>
+    </div>
+    <div class="foot-bottom">
+      <span>© <span id="year">2026</span> Hanser. Tackpad is free and open source.</span>
+      <span>Made for macOS 14+</span>
+    </div>
+  </div>
+</footer>
+
+<!--TIP MODAL-->
+<div class="modal-backdrop" id="tipModal" role="presentation">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="tipTitle" aria-describedby="tipBody">
+    <button class="modal-close" type="button" data-tip-close aria-label="Close">
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+    <span class="modal-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 9h11v6.2a4 4 0 0 1-4 4h-3a4 4 0 0 1-4-4Z"/><path d="M15.5 10.5h1.9a2.3 2.3 0 0 1 0 4.6h-1.9M7.5 5.5c0-.8 1-1 1-1.8M11 5.5c0-.8 1-1 1-1.8"/></svg></span>
+    <h3 id="tipTitle">Tips are paused</h3>
+    <p id="tipBody">Your thought to give something to me was so great that I'm fulfilled. Tips are paused for now — enjoy Tackpad!</p>
+    <button class="btn btn-primary" type="button" data-tip-close>Back to Tackpad</button>
+  </div>
+</div>
+<script>
+(function () {
+  'use strict';
+
+  const $ = (sel, root) => (root || document).querySelector(sel);
+  const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
+  const root = document.documentElement;
+  const macStage = $('#macStage');
+  const macScreen = $('#macScreen');
+  const notchPill = $('#notchPill');
+
+  /* ---------- Theme ---------- */
+  const themeToggle = $('#themeToggle');
+  const themeMeta = $('meta[name="theme-color"]');
+  function applyTheme(theme, persist) {
+    root.setAttribute('data-theme', theme);
+    if (themeMeta) themeMeta.setAttribute('content', theme === 'dark' ? '#141014' : '#FFF5F7');
+    if (themeToggle) {
+      themeToggle.setAttribute('aria-pressed', String(theme === 'dark'));
+      themeToggle.setAttribute('aria-label', theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
+    }
+    if (persist) { try { localStorage.setItem('tackpad-theme', theme); } catch (e) {} }
+  }
+  let storedTheme = null;
+  try { storedTheme = localStorage.getItem('tackpad-theme'); } catch (e) {}
+  applyTheme(storedTheme === 'dark' ? 'dark' : 'light', false);
+  if (themeToggle) {
+    themeToggle.addEventListener('click', () => {
+      applyTheme(root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark', true);
+    });
+  }
+
+  /* ---------- MacBook edge tabs ---------- */
+  const captions = {
+    top: '<b>Top edge \u2014 Clipboard History.</b> Scrub through 30 unpinned clips plus unlimited pinned ones. Release to paste.',
+    right: '<b>Right edge \u2014 Sound volume.</b> Slide up or down. Double-tap to Mute or Play / Pause.',
+    bottom: '<b>Bottom edge \u2014 Keyboard backlight.</b> Slide left or right. The Q\u2013M key legends glow with the level.',
+    left: '<b>Left edge \u2014 Display brightness.</b> Slide for brightness. Double-tap for Night Shift, Auto-Brightness or Dim.'
+  };
+  const edgeCaption = $('#edgeCaption');
+  function setEdge(edge) {
+    if (!macStage) return;
+    macStage.setAttribute('data-edge', edge);
+    $$('[data-edge-tab]').forEach((tab) => {
+      tab.setAttribute('aria-selected', String(tab.dataset.edgeTab === edge));
+    });
+    if (edgeCaption && captions[edge]) edgeCaption.innerHTML = captions[edge];
+  }
+  $$('[data-edge-tab]').forEach((tab) => {
+    tab.addEventListener('click', () => setEdge(tab.dataset.edgeTab));
+  });
+
+  /* ---------- Notch pill meters (16 segments each) ---------- */
+  const meters = {};
+  $$('.meter', notchPill).forEach((meter) => {
+    const name = meter.dataset.meter;
+    const segWrap = $('.meter-segs', meter);
+    for (let i = 0; i < 16; i += 1) {
+      const seg = document.createElement('button');
+      seg.type = 'button';
+      seg.tabIndex = -1;
+      seg.dataset.value = String(i + 1);
+      seg.setAttribute('aria-label', 'Set level ' + (i + 1));
+      segWrap.appendChild(seg);
+    }
+    meters[name] = meter;
+  });
+
+  function setMeter(name, value) {
+    const meter = meters[name];
+    if (!meter) return;
+    const v = Math.max(0, Math.min(16, Math.round(value)));
+    meter.dataset.value = String(v);
+    $$('.meter-segs button', meter).forEach((seg, i) => seg.classList.toggle('on', i < v));
+    const slider = $('.meter-segs', meter);
+    slider.setAttribute('aria-valuenow', String(v));
+    if (name === 'display') {
+      macScreen.classList.toggle('dim', v <= 7);
+    } else if (name === 'keyboard') {
+      macStage.style.setProperty('--keylight', (v / 16).toFixed(3));
+    }
+  }
+
+  Object.keys(meters).forEach((name) => {
+    const meter = meters[name];
+    const segWrap = $('.meter-segs', meter);
+    let dragging = false;
+
+    function valueFromEvent(ev) {
+      const segs = $$('button', segWrap);
+      const target = ev.target.closest('button');
+      if (target) return Number(target.dataset.value);
+      const rect = segWrap.getBoundingClientRect();
+      const ratio = (ev.clientX - rect.left) / rect.width;
+      return Math.round(ratio * 16);
+    }
+
+    segWrap.addEventListener('pointerdown', (ev) => {
+      dragging = true;
+      segWrap.setPointerCapture(ev.pointerId);
+      setMeter(name, valueFromEvent(ev));
+    });
+    segWrap.addEventListener('pointermove', (ev) => {
+      if (dragging) setMeter(name, valueFromEvent(ev));
+    });
+    segWrap.addEventListener('pointerup', () => { dragging = false; });
+    segWrap.addEventListener('click', (ev) => {
+      if (ev.target.closest('button')) setMeter(name, valueFromEvent(ev));
+    });
+    segWrap.addEventListener('pointercancel', () => { dragging = false; });
+    segWrap.addEventListener('keydown', (ev) => {
+      const current = Number(meter.dataset.value);
+      if (ev.key === 'ArrowRight' || ev.key === 'ArrowUp') { setMeter(name, current + 1); ev.preventDefault(); }
+      if (ev.key === 'ArrowLeft' || ev.key === 'ArrowDown') { setMeter(name, current - 1); ev.preventDefault(); }
+    });
+    meter.addEventListener('dblclick', () => {
+      if (name === 'sound') setMeter('sound', Number(meter.dataset.value) === 0 ? 11 : 0);
+      if (name === 'display') macScreen.classList.toggle('warm');
+    });
+  });
+
+  setMeter('sound', Number(meters.sound.dataset.value));
+  setMeter('display', Number(meters.display.dataset.value));
+  setMeter('keyboard', Number(meters.keyboard.dataset.value));
+
+  const hitRect = $('.hit-rect', macStage);
+  function toggleBacklight() {
+    const current = Number(meters.keyboard.dataset.value);
+    setMeter('keyboard', current > 0 ? 0 : 8);
+    setEdge('bottom');
+  }
+  hitRect.addEventListener('click', toggleBacklight);
+  hitRect.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); toggleBacklight(); }
+  });
+
+  /* ---------- Top edge mode ---------- */
+  const panelClipboard = $('#panelClipboard');
+  const panelSwitcher = $('#panelSwitcher');
+  const tpPreview = $('#tpPreview');
+  const tpTopLabel = $('#tpTopLabel');
+  const tpHintTitle = $('#tpHintTitle');
+  const tpHintBody = $('#tpHintBody');
+  let topMode = 'clipboard';
+
+  function setTopMode(mode) {
+    topMode = mode;
+    $$('[data-top-mode]').forEach((btn) => {
+      btn.setAttribute('aria-selected', String(btn.dataset.topMode === mode));
+    });
+    $$('[data-top-edge-mode]').forEach((btn) => {
+      btn.setAttribute('aria-checked', String(btn.dataset.topEdgeMode === mode));
+    });
+    panelClipboard.hidden = mode !== 'clipboard';
+    panelSwitcher.hidden = mode !== 'switcher';
+    if (tpPreview) tpPreview.dataset.topMode = mode;
+    if (tpTopLabel) tpTopLabel.textContent = mode === 'clipboard' ? 'Clipboard' : 'Apps & Tabs';
+    if (tpHintTitle) tpHintTitle.textContent = mode === 'clipboard' ? 'Top edge: Clipboard' : 'Top edge: App Switcher';
+    if (tpHintBody) tpHintBody.textContent = mode === 'clipboard'
+      ? 'Scrub for 30 unpinned + pinned clips. Corner pockets cancel.'
+      : 'Scrub apps, then drop in for windows, Spaces and browser tabs.';
+  }
+  $$('[data-top-mode]').forEach((btn) => btn.addEventListener('click', () => setTopMode(btn.dataset.topMode)));
+  $$('[data-top-edge-mode]').forEach((btn) => btn.addEventListener('click', () => setTopMode(btn.dataset.topEdgeMode)));
+
+  /* ---------- Clipboard train ---------- */
+  const track = $('#trainTrack');
+  const cards = $$('.clip-card', track);
+  const actionsMenu = $('#actionsMenu');
+  const holdupBar = $('#holdupBar');
+  const cancelPill = $('#cancelPill');
+  const trainWrap = panelClipboard;
+  const picked = new Set();
+  let selecting = false;
+
+  function currentCard() { return $('.clip-card[aria-current="true"]', track) || cards[1]; }
+  function setFocus(card) {
+    cards.forEach((c) => {
+      const on = c === card;
+      c.setAttribute('aria-current', String(on));
+      c.setAttribute('aria-selected', String(on));
+    });
+  }
+  function openActions(card) {
+    const wrapRect = trainWrap.getBoundingClientRect();
+    const cardRect = card.getBoundingClientRect();
+    actionsMenu.classList.add('open');
+    const menuWidth = 200;
+    let left = cardRect.left - wrapRect.left;
+    left = Math.max(4, Math.min(left, wrapRect.width - menuWidth - 4));
+    const screenRect = macScreen.getBoundingClientRect();
+    let top = cardRect.bottom - wrapRect.top + 8;
+    if (cardRect.bottom + 226 > screenRect.bottom) top = Math.max(4, cardRect.top - wrapRect.top - 222);
+    actionsMenu.style.left = left + 'px';
+    actionsMenu.style.top = top + 'px';
+  }
+  function closeActions() { actionsMenu.classList.remove('open'); }
+
+  function renderHoldUp() {
+    const n = picked.size;
+    const count = $('.count', holdupBar);
+    count.textContent = n + ' selected';
+    $$('[data-holdup]', holdupBar).forEach((btn) => {
+      if (btn.dataset.holdup === 'copy') btn.textContent = 'Copy (' + n + ')';
+      if (btn.dataset.holdup === 'paste') btn.textContent = 'Paste (' + n + ')';
+    });
+    cards.forEach((c) => c.classList.toggle('picked', picked.has(c)));
+  }
+  function enterHoldUp() {
+    selecting = true;
+    track.classList.add('selecting');
+    holdupBar.classList.add('show');
+    picked.clear();
+    picked.add(currentCard());
+    renderHoldUp();
+    closeActions();
+  }
+  function exitHoldUp() {
+    selecting = false;
+    picked.clear();
+    track.classList.remove('selecting');
+    holdupBar.classList.remove('show');
+    cards.forEach((c) => c.classList.remove('picked'));
+  }
+
+  cards.forEach((card) => {
+    card.addEventListener('click', () => {
+      if (selecting) {
+        if (picked.has(card)) picked.delete(card); else picked.add(card);
+        renderHoldUp();
+        return;
+      }
+      if (card.getAttribute('aria-current') === 'true') {
+        openActions(card);
+      } else {
+        setFocus(card);
+        card.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+      }
+    });
+    card.addEventListener('contextmenu', (ev) => {
+      ev.preventDefault();
+      setFocus(card);
+      openActions(card);
+    });
+  });
+
+  document.addEventListener('pointerdown', (ev) => {
+    if (!actionsMenu.classList.contains('open')) return;
+    if (!actionsMenu.contains(ev.target) && !ev.target.closest('.clip-card')) closeActions();
+  });
+
+  actionsMenu.addEventListener('click', (ev) => {
+    const btn = ev.target.closest('[data-action]');
+    if (!btn) return;
+    const action = btn.dataset.action;
+    const card = currentCard();
+    if (action === 'holdup') { enterHoldUp(); return; }
+    if (action === 'delete' && card) {
+      card.classList.add('deleted');
+      const kicker = $('.clip-kicker', card);
+      if (kicker) kicker.textContent = 'Deleted \u00b7 -1';
+      const next = cards.find((c) => c !== card && !c.classList.contains('deleted'));
+      if (next) setFocus(next);
+    }
+    if (action === 'pin' && card) {
+      const kicker = $('.clip-kicker', card);
+      if (kicker) {
+        const pinned = card.dataset.pinned === 'true';
+        card.dataset.pinned = String(!pinned);
+        kicker.textContent = (!pinned ? 'Pinned' : 'Latest') + ' \u00b7 Text';
+      }
+    }
+    closeActions();
+  });
+
+  $$('[data-holdup]', holdupBar).forEach((btn) => {
+    btn.addEventListener('click', () => exitHoldUp());
+  });
+
+  $$('[data-cancel-zone]').forEach((zone) => {
+    zone.addEventListener('pointerenter', () => cancelPill.classList.add('show'));
+    zone.addEventListener('pointerleave', () => cancelPill.classList.remove('show'));
+    zone.addEventListener('click', () => cancelPill.classList.remove('show'));
+  });
+
+  /* ---------- App / window / tab switcher ---------- */
+  const appButtons = $$('#appStrip [data-app]');
+  const windowsPanel = $('#windowsPanel');
+  const windowsLabel = $('#windowsLabel');
+  const appData = {
+    finder: { name: 'Finder', rows: [['Desktop', 'Window'], ['Documents', 'Window'], ['Downloads', 'Window'], ['Applications', 'Window']], browsers: false },
+    safari: { name: 'Safari', rows: [['Release notes \u2014 Tackpad', 'Tab'], ['design-system.fig', 'Tab'], ['Full Screen Space', 'Space']], browsers: true },
+    xcode: { name: 'Xcode', rows: [['Tackpad \u2014 OverlayViews.swift', 'Window'], ['Tackpad \u2014 SettingsView.swift', 'Window']], browsers: false },
+    messages: { name: 'Messages', rows: [['Hanser', 'Chat'], ['Tackpad ship list', 'Chat']], browsers: false }
+  };
+
+  function renderApp(key) {
+    const data = appData[key];
+    appButtons.forEach((b) => {
+      const on = b.dataset.app === key;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', String(on));
+      let badge = $('.badge', b);
+      if (on) {
+        if (!badge) { badge = document.createElement('span'); badge.className = 'badge'; b.prepend(badge); }
+        badge.textContent = '\u2193 ' + b.dataset.windows;
+      } else if (badge) {
+        badge.remove();
+      }
+    });
+    const panelLabel = data.name + ' \u2014 ' + b_(data.rows.length, 'window');
+    let html = '<span class="panel-label">' + panelLabel + '</span>';
+    if (data.browsers) {
+      html += '<div class="browser-row" aria-label="Browser tabs"><span class="browser-chip sel">Safari</span><span class="browser-chip">Chrome</span><span class="browser-chip">Brave</span><span class="browser-chip">Edge</span></div>';
+    }
+    data.rows.forEach((row) => {
+      const full = row[1] === 'Space' ? ' full' : '';
+      html += '<button type="button"><span class="win-ico' + full + '"></span>' + row[0] + '<span class="tag">' + row[1] + '</span></button>';
+    });
+    windowsPanel.innerHTML = html;
+    $$('.browser-chip', windowsPanel).forEach((chip) => {
+      chip.addEventListener('click', () => {
+        $$('.browser-chip', windowsPanel).forEach((c) => c.classList.remove('sel'));
+        chip.classList.add('sel');
+      });
+    });
+  }
+  function b_(n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); }
+
+  appButtons.forEach((btn) => btn.addEventListener('click', () => renderApp(btn.dataset.app)));
+  renderApp('safari');
+
+  /* ---------- Optional per-edge video slots ---------- */
+  $$('.edge-video[data-src]').forEach((video) => {
+    const src = video.dataset.src;
+    const slot = video.closest('.edge-slot');
+    fetch(src, { method: 'HEAD' }).then((res) => {
+      if (!res.ok) return;
+      video.addEventListener('loadeddata', () => {
+        slot.classList.add('ready');
+        if (slot.dataset.edgeSlot === 'top') macScreen.classList.add('has-video');
+        video.play().catch(() => {});
+      }, { once: true });
+      video.src = src;
+      video.load();
+    }).catch(() => {});
+  });
+
+  /* ---------- Customize ---------- */
+  const swapToggle = $('#swapToggle');
+  const cornerToggle = $('#cornerToggle');
+  const twoFingerToggle = $('#twoFingerToggle');
+  const tpBottomBand = $('#tpBottomBand');
+  const tpTopPercent = $('#tpTopPercent');
+
+  function syncPreview() {
+    const swapped = swapToggle.getAttribute('aria-checked') === 'true';
+    const pockets = cornerToggle.getAttribute('aria-checked') === 'true';
+    tpPreview.classList.toggle('swapped', swapped);
+    tpPreview.classList.toggle('pockets', pockets);
+    if (tpTopLabel) tpTopLabel.textContent = swapped ? 'Keyboard' : (topMode === 'clipboard' ? 'Clipboard' : 'Apps & Tabs');
+    const bottomLabel = $('.tp-band.bottom span', tpPreview);
+    if (bottomLabel) bottomLabel.textContent = swapped ? (topMode === 'clipboard' ? 'Clipboard' : 'Apps & Tabs') : 'Keyboard';
+    if (tpTopPercent) tpTopPercent.textContent = swapped ? '80%' : '20%';
+    if (tpBottomBand) {
+      const bp = $('.bp', tpBottomBand);
+      if (bp) bp.textContent = swapped ? '20%' : '80%';
+    }
+  }
+  [swapToggle, cornerToggle, twoFingerToggle].forEach((btn) => {
+    btn.addEventListener('click', () => {
+      btn.setAttribute('aria-checked', String(btn.getAttribute('aria-checked') !== 'true'));
+      syncPreview();
+    });
+  });
+  $$('[data-theme-preview]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      $$('[data-theme-preview]').forEach((b) => b.setAttribute('aria-checked', String(b === btn)));
+      tpPreview.classList.toggle('mono', btn.dataset.themePreview === 'mono');
+      const caption = $('.preview-caption', tpPreview.parentElement);
+      if (caption) caption.innerHTML = btn.dataset.themePreview === 'mono'
+        ? '<b>Monochrome</b> keeps the same layout with neutral glass.'
+        : '<b>Pink Blush</b> is the default. Monochrome keeps the same layout with neutral glass.';
+    });
+  });
+  syncPreview();
+
+  /* ---------- Tip modal ---------- */
+  const tipModal = $('#tipModal');
+  let lastFocused = null;
+  function openTip() {
+    lastFocused = document.activeElement;
+    tipModal.classList.add('open');
+    document.body.classList.add('modal-open');
+    const closeBtn = $('.modal-close', tipModal);
+    if (closeBtn) closeBtn.focus();
+  }
+  function closeTip() {
+    tipModal.classList.remove('open');
+    document.body.classList.remove('modal-open');
+    if (lastFocused && lastFocused.focus) lastFocused.focus();
+  }
+  $$('[data-tip-open]').forEach((btn) => btn.addEventListener('click', (ev) => { ev.preventDefault(); openTip(); }));
+  $$('[data-tip-close]').forEach((btn) => btn.addEventListener('click', closeTip));
+  tipModal.addEventListener('click', (ev) => { if (ev.target === tipModal) closeTip(); });
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape') {
+      if (tipModal.classList.contains('open')) closeTip();
+      else closeActions();
+    }
+  });
+
+  /* ---------- Latest release (falls back to v1.3.0) ---------- */
+  const releaseVersion = $('#releaseVersion');
+  const FALLBACK_VERSION = '1.3.0';
+  function wireDownload(version) {
+    const arm = $('#dlArm');
+    const universal = $('#dlUniversal');
+    if (arm) arm.href = 'https://github.com/Hanserq/Tackpad/releases/download/v' + version + '/Tackpad-v' + version + '-arm64.dmg';
+    if (universal) universal.href = 'https://github.com/Hanserq/Tackpad/releases/download/v' + version + '/Tackpad-v' + version + '-universal.dmg';
+    const fine = $('.dl-fine');
+    if (fine) fine.innerHTML = 'Apple Silicon: <span class="mono">Tackpad-v' + version + '-arm64.dmg</span> \u00b7 Universal: <span class="mono">Tackpad-v' + version + '-universal.dmg</span>';
+  }
+  wireDownload(FALLBACK_VERSION);
+  fetch('https://api.github.com/repos/Hanserq/Tackpad/releases/latest', { headers: { Accept: 'application/vnd.github+json' } })
+    .then((res) => (res.ok ? res.json() : null))
+    .then((data) => {
+      if (!data || !data.tag_name) return;
+      const version = String(data.tag_name).replace(/^v/i, '').trim();
+      if (!/^\d+\.\d+/.test(version)) return;
+      if (releaseVersion) releaseVersion.textContent = 'Version ' + version;
+      wireDownload(version);
+      const releases = $('#dlReleases');
+      if (releases && data.html_url) releases.href = data.html_url;
+    })
+    .catch(() => {});
+
+  const year = $('#year');
+  if (year) year.textContent = String(new Date().getFullYear());
+})();
+</script>
+</body>
+</html>
