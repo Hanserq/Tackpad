@@ -6,10 +6,14 @@ cd "$ROOT_DIR"
 
 UNIVERSAL=false
 MAKE_ZIP=false
+MAKE_DMG=false
 for arg in "$@"; do
     case "$arg" in
         --universal) UNIVERSAL=true ;;
+        --zip) MAKE_ZIP=true ;;
+        --dmg) MAKE_DMG=true ;;
         --release-zip) UNIVERSAL=true; MAKE_ZIP=true ;;
+        --release-all) MAKE_ZIP=true; MAKE_DMG=true ;;
     esac
 done
 
@@ -142,10 +146,33 @@ codesign --verify --deep --strict "$APP_DIR"
 
 echo "==> Built: $APP_DIR (signed with: $SIGN_IDENTITY)"
 
+VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$CONTENTS_DIR/Info.plist")"
+if [ "$UNIVERSAL" = true ]; then
+    ARCH_LABEL="universal"
+else
+    ARCH_LABEL="$(uname -m)"
+fi
+
 if [ "$MAKE_ZIP" = true ]; then
-    VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$CONTENTS_DIR/Info.plist")"
-    ZIP_PATH="$ROOT_DIR/dist/Tackpad-v${VERSION}-macOS.zip"
+    ZIP_PATH="$ROOT_DIR/dist/Tackpad-v${VERSION}-${ARCH_LABEL}.zip"
     rm -f "$ZIP_PATH"
     ditto -c -k --keepParent "$APP_DIR" "$ZIP_PATH"
     echo "==> Packaged release archive: $ZIP_PATH"
+fi
+
+if [ "$MAKE_DMG" = true ]; then
+    DMG_STAGE="$ROOT_DIR/.build/dmg-stage-$ARCH_LABEL"
+    DMG_PATH="$ROOT_DIR/dist/Tackpad-v${VERSION}-${ARCH_LABEL}.dmg"
+    rm -rf "$DMG_STAGE" "$DMG_PATH"
+    mkdir -p "$DMG_STAGE"
+    cp -R "$APP_DIR" "$DMG_STAGE/Tackpad.app"
+    ln -s /Applications "$DMG_STAGE/Applications"
+
+    if diskutil image create from --format UDZO --volumeName "Tackpad" "$DMG_STAGE" "$DMG_PATH" 2>/dev/null; then
+        echo "==> Packaged DMG: $DMG_PATH"
+    else
+        hdiutil create -volname "Tackpad" -srcfolder "$DMG_STAGE" -ov -format UDZO "$DMG_PATH"
+        echo "==> Packaged DMG: $DMG_PATH"
+    fi
+    rm -rf "$DMG_STAGE"
 fi
