@@ -128,7 +128,7 @@ final class TackpadAppDelegate: NSObject, NSApplicationDelegate {
             },
             onDonate: { [weak self] in
                 self?.popover.performClose(nil)
-                NSWorkspace.shared.open(TackpadLinks.supportURL)
+                TackpadSupport.showPausedTipMessage()
             },
             onQuit: {
                 NSApp.terminate(nil)

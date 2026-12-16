@@ -12,6 +12,21 @@ enum TackpadDeveloper {
     static let name = "Hanser"
 }
 
+enum TackpadSupport {
+    /// Shows an in-app thank-you message while external tip links are paused.
+    static func showPausedTipMessage() {
+        DispatchQueue.main.async {
+            NSApp.activate(ignoringOtherApps: true)
+            let alert = NSAlert()
+            alert.alertStyle = .informational
+            alert.messageText = "Thank You"
+            alert.informativeText = "Your thought to give something to me was so great that I'm fulfilled.\n\nTips are paused for now — enjoy Tackpad!"
+            alert.addButton(withTitle: "OK")
+            alert.runModal()
+        }
+    }
+}
+
 struct TackpadPalette: Equatable {
     let accentPop: Color
     let accentLight: Color

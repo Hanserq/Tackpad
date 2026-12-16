@@ -941,7 +941,7 @@ body.modal-open{overflow:hidden}
 <!--HERO-->
 <section class="hero">
   <div class="wrap">
-    <span class="eyebrow"><span class="dot"></span>Version 1.3.0 · free &amp; open source</span>
+    <span class="eyebrow"><span class="dot"></span>Version 1.3.1 · free &amp; open source</span>
     <h1>The edges of your <em>trackpad</em>, finally useful.</h1>
     <p class="lede">Tackpad turns the quiet border of your MacBook trackpad into smooth, haptic controls for sound, display brightness, keyboard backlight, clipboard history and app switching. No accounts. No cloud. No noise.</p>
     <div class="hero-cta">
@@ -1023,7 +1023,7 @@ body.modal-open{overflow:hidden}
     <div class="sec-head">
       <span class="kicker">Live interface</span>
       <h2 id="displayTitle">This is the real Tackpad UI.</h2>
-      <p>Move the meters, open the Actions menu, pick a clip, or switch apps. Everything below is interactive and matches the SwiftUI overlays in version 1.3.0.</p>
+      <p>Move the meters, open the Actions menu, pick a clip, or switch apps. Everything below is interactive and matches the SwiftUI overlays in version 1.3.1.</p>
     </div>
 
     <div class="display-shell">
@@ -1413,18 +1413,18 @@ body.modal-open{overflow:hidden}
   <div class="wrap">
     <div class="download-card">
       <div>
-        <span class="dl-version"><span class="dot"></span><span id="releaseVersion">Version 1.3.0</span></span>
+        <span class="dl-version"><span class="dot"></span><span id="releaseVersion">Version 1.3.1</span></span>
         <h2 id="downloadTitle">Put Tackpad on your MacBook.</h2>
         <p class="dl-lede">Free, open source, and about 4 MB. macOS 14 or newer on any Apple Silicon MacBook, MacBook Air 2018+, MacBook Pro 2015+, or a Magic Trackpad 2.</p>
         <div class="dl-buttons">
-          <a class="btn btn-primary" id="dlArm" href="https://github.com/Hanserq/Tackpad/releases/download/v1.3.0/Tackpad-v1.3.0-arm64.dmg" rel="noopener">
+          <a class="btn btn-primary" id="dlArm" href="https://github.com/Hanserq/Tackpad/releases/download/v1.3.1/Tackpad-v1.3.1-arm64.dmg" rel="noopener">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11M7.5 10l4.5 4.5 4.5-4.5M4.5 20h15"/></svg>
             Apple Silicon .dmg
           </a>
-          <a class="btn btn-ghost" id="dlUniversal" href="https://github.com/Hanserq/Tackpad/releases/download/v1.3.0/Tackpad-v1.3.0-universal.dmg" rel="noopener">Universal .dmg</a>
+          <a class="btn btn-ghost" id="dlUniversal" href="https://github.com/Hanserq/Tackpad/releases/download/v1.3.1/Tackpad-v1.3.1-universal.dmg" rel="noopener">Universal .dmg</a>
           <a class="btn btn-ghost" id="dlReleases" href="https://github.com/Hanserq/Tackpad/releases" rel="noopener">All releases</a>
         </div>
-        <p class="dl-fine">Apple Silicon: <span class="mono">Tackpad-v1.3.0-arm64.dmg</span> · Universal: <span class="mono">Tackpad-v1.3.0-universal.dmg</span></p>
+        <p class="dl-fine">Apple Silicon: <span class="mono">Tackpad-v1.3.1-arm64.dmg</span> · Universal: <span class="mono">Tackpad-v1.3.1-universal.dmg</span></p>
       </div>
       <div>
         <ol class="dl-steps">
@@ -1899,9 +1899,9 @@ body.modal-open{overflow:hidden}
     }
   });
 
-  /* ---------- Latest release (falls back to v1.3.0) ---------- */
+  /* ---------- Latest release (falls back to v1.3.1) ---------- */
   const releaseVersion = $('#releaseVersion');
-  const FALLBACK_VERSION = '1.3.0';
+  const FALLBACK_VERSION = '1.3.1';
   function wireDownload(version) {
     const arm = $('#dlArm');
     const universal = $('#dlUniversal');

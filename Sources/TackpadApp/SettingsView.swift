@@ -1301,7 +1301,7 @@ private struct AboutSettingsTab: View {
                     }
                     Spacer()
                     Button {
-                        NSWorkspace.shared.open(TackpadLinks.supportURL)
+                        TackpadSupport.showPausedTipMessage()
                     } label: {
                         HStack(spacing: 6) {
                             Image(systemName: "cup.and.saucer.fill")
